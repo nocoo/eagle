@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.7/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "files": {
     "includes": [
       "**",
@@ -29,6 +29,9 @@
       "correctness": {
         "noInvalidPositionAtImportRule": "off",
         "noInvalidGridAreas": "off"
+      },
+      "style": {
+        "noDescendingSpecificity": "off"
       }
     }
   },
