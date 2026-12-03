@@ -45,7 +45,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@playwright/test": "^1.64.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "c8": "^12.0.0",
     "miniflare": "5.20260918.0-alpha",
     "typescript": "7.0.2",
