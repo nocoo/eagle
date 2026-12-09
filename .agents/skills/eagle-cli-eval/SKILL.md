@@ -1,6 +1,6 @@
 ---
 name: eagle-cli-eval
-description: Run and extend Eagle Bots CLI acceptance, including isolated memory, reflection, decision and password-card cases. Use for CLI evals, three-round verification, regressions or local dev App acceptance.
+description: "Run and extend Eagle Bots CLI acceptance evals (memory, reflection, decisions, secret cards) and three-round checks."
 ---
 
 # Eagle CLI acceptance

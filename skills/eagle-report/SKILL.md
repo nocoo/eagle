@@ -1,6 +1,6 @@
 ---
 name: eagle-report
-description: Connect a machine to Eagle and continuously report all Herdr Panes through the deterministic daemon. Use for machine onboarding, full-inventory reporting, credential rotation, service supervision and reporting recovery.
+description: "Onboard machines to Eagle via @nocoo/eagle-agent for continuous Herdr reporting, credential rotation, and recovery."
 ---
 
 Install `@nocoo/eagle-agent@1.0.0` with Node 24+ and Herdr:
