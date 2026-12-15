@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 7053 --strictPort",
-    "dev:api": "wrangler dev --port 37053 --inspector-port 38053",
-    "build": "vite build"
+    "dev": "cf dev --mode development -- --host 127.0.0.1 --port 7053 --strictPort",
+    "dev:api": "cf dev --mode development -- --host 127.0.0.1 --port 37053 --strictPort",
+    "cf:typegen": "cf workers types",
+    "build": "cf build",
+    "deploy": "cf deploy --prebuilt --mode production",
+    "deploy:check": "cf deploy --prebuilt --dry-run"
   },
   "dependencies": {
     "@nocoo/basalt": "^3.6.3",
@@ -16,13 +19,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.5",
     "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
+    "cf": "1.0.0",
     "tailwindcss": "^4.3.5",
-    "vite": "8.4.1",
-    "wrangler": "4.171.0"
+    "vite": "8.4.1"
   }
 }

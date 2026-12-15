@@ -1,14 +1,8 @@
 # Deployment and live verification
 
-Commands run from the repository root. Deployment configuration is never tracked: the
-repository carries `apps/web/wrangler.example.jsonc` and
-`apps/web/wrangler.devices.example.jsonc`, and both real files are ignored. A new machine
-creates them from the examples, and CI supplies `EAGLE_WRANGLER_CONFIG` (the JSON config as a
-`production` environment secret) with `EAGLE_INGEST_ORIGIN` and `EAGLE_PRODUCTION_ORIGIN` (`production` environment variables) for build and post-deploy checks.
-Website commands use `apps/web/wrangler.jsonc`.
-The independent device service uses `apps/web/wrangler.devices.jsonc` and the separate
-procedure below; `npm run deploy` is not its deployment command. See
-[local setup](../README.md#开发) before verifying the development origin.
+Commands run from the repository root. Website Worker configuration lives in `apps/web/cloudflare.config.ts`, and the independent device service configuration lives in `apps/devices/cloudflare.config.ts`. Environment variables (`EAGLE_DOMAINS`, `EAGLE_DEVICE_DOMAINS`, `EAGLE_ACCESS_TEAM_URL`, `EAGLE_ACCESS_AUD`, `EAGLE_INGEST_ORIGIN`, `EAGLE_PRODUCTION_ORIGIN`) can override defaults when needed, and CI supplies `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` for deployment.
+Website commands run under `apps/web` (`@eagle/web`).
+The independent device service runs under `apps/devices` (`@eagle/devices`) and uses the separate procedure below; `npm run deploy` is not its deployment command. See [local setup](../README.md#开发) before verifying the development origin.
 
 ## Local frontend, Local or Prod backend
 
@@ -76,9 +70,7 @@ Eagle Worker with `BUILD_REVISION` from a clean, committed HEAD. Inspect these
 triggers again for every release before pushing a tag. Use an ordinary version
 tag and GitHub Release only after exact-SHA CI and the authorized deployment.
 
-Run `wrangler d1 migrations list eagle --remote --config apps/web/wrangler.jsonc` first. Apply only genuinely
-pending required migrations; the resource-history table is initialized inside
-each existing machine DO, with no new D1 migration. Preserve Worker secrets.
+No D1 database is attached; the resource-history table is initialized inside each existing machine DO, with no new D1 migration. Preserve Worker secrets.
 
 `verify-live.ts` actively collects and uploads a real machine report. When the
 release explicitly excludes collection, use a separate read-only verifier:
@@ -142,18 +134,15 @@ For realtime changes, also run `node scripts/verify-realtime.ts` against both or
 ```sh
 npm run check
 npm run test:browser
-npm run db:remote
 # Never put secret values on the command line or in source.
-npx wrangler secret bulk /secure/path/platform-secrets.json --config apps/web/wrangler.jsonc
+npm --workspace @eagle/web exec -- cf workers secrets update AGENT_SIGNING_KEY --worker eagle
 npm run deploy
 ```
 
-`npm run deploy` stays the manual path; `.github/workflows/release.yml` also
-deploys every green `CI` (`quality / Z1: Gate`) run on main using the `production`
-environment's `CLOUDFLARE_API_TOKEN` and `EAGLE_WRANGLER_CONFIG` secrets plus
-`CLOUDFLARE_ACCOUNT_ID`, `EAGLE_INGEST_ORIGIN`, and `EAGLE_PRODUCTION_ORIGIN` variables,
-then polls `/api/live` for the exact revision and skips with a notice when the secrets
-are absent.
+`npm run deploy` stays the manual path; `.github/workflows/pipeline.yml` also
+deploys every green `quality / Z1: Gate` run on main using `cf@1.0.0` with the `production`
+environment's `CLOUDFLARE_API_TOKEN` secret plus `CLOUDFLARE_ACCOUNT_ID` variable,
+then polls `/api/live` for the exact revision.
 
 The Worker owns `<your production origin>` as a custom domain. `<your ingest origin>/api/live` publicly probes the first configured machine DO and returns no inventory. The read-only reviewers are advisory; the integrator commits on `main`. See [checkpoints](CHECKPOINTS.md) for real data verification and [API](API.md) for ingestion/query semantics.
 
@@ -163,18 +152,17 @@ Migration `0004_daily_reports.sql` creates the daily archive and drops the old
 hourly archive; apply it immediately before deploying the matching Worker. The
 new Worker installs only `59 15 * * *` (Beijing 23:59). Each machine DO drops old
 hourly jobs/steps and the retired semantic tables when initialized, retaining raw snapshots. The
-existing AI connection and encrypted credential are preserved. Set `AI_ENCRYPTION_KEY` once using a cryptographically random value of at least 32 characters (`npx wrangler secret put AI_ENCRYPTION_KEY --config apps/web/wrangler.jsonc`, interactive input or secure file stdin). Do not overwrite an existing wrapping key. Local development uses the same binding in gitignored `apps/web/.dev.vars`.
+existing AI connection and encrypted credential are preserved. Set `AI_ENCRYPTION_KEY` once using a cryptographically random value of at least 32 characters (`npm --workspace @eagle/web exec -- cf workers secrets update AI_ENCRYPTION_KEY --worker eagle`, interactive input or secure file stdin). Do not overwrite an existing wrapping key. Local development uses the same binding in gitignored `apps/web/.dev.vars`.
 
 Users save provider/model and API keys in `/settings`. The directory DO stores authenticated ciphertext in the separate `ai-credential` record; API responses never return the key. Blank input keeps the existing credential, explicit clearing removes it, and changing provider/endpoint/protocol/authentication requires a new key. Without a complete AI configuration the schedule is a no-op.
 
 ## Independent device service
 
 The independent `/api/devices/v1` contract is in [DEVICES.md](DEVICES.md).
-The product target is one `eagle-devices` Worker on its own custom domain. The repository
-carries **only** `apps/web/wrangler.devices.example.jsonc`: copy it to
-`apps/web/wrangler.devices.jsonc` (ignored) and put your hostname in `routes`. No
-`workers.dev` hostname is served and the config carries no `account_id`, so `wrangler`
-deploys into the account it is logged into.
+The product target is one `eagle-devices` Worker on its own custom domain configured in
+`apps/devices/cloudflare.config.ts` (override via `EAGLE_DEVICE_DOMAINS` if needed). No
+`workers.dev` hostname is served and the config carries no `account_id`, so `cf`
+deploys into the account configured in `CLOUDFLARE_ACCOUNT_ID` / active profile.
 A second-level host such as `eagle-devices.worker.hexly.ai` is outside the zone's Universal
 SSL wildcard and answers a TLS handshake failure until the zone enables Total TLS.
 This is a persistent product service, not a remote test fixture. The existing personal
@@ -188,8 +176,8 @@ Cloudflare version: `51174415-6140-4347-8f88-584ec7cff0b8`. Public Node requests
 Those initial health checks did not establish App registration or physical pairing;
 later installed and cross-Mac evidence is tracked in `docs/bots/PLAN.md`.
 
-`apps/web/wrangler.devices.jsonc` binds only `DEVICE_REGISTRY` → `DeviceRegistry` and
-`DEVICE_EXECUTION` → `DeviceExecution`, with a new service's SQLite migration `v1`.
+`apps/devices/cloudflare.config.ts` binds only `DEVICE_REGISTRY` → `DeviceRegistry` and
+`DEVICE_EXECUTION` → `DeviceExecution` with SQLite Durable Object storage.
 It reuses the existing implementations: Registry uses `getByName("registry")` and
 execution uses the normalized device ID. It has no D1, assets, cron, old machine DOs
 or custom-domain routes. The website configuration keeps only its machine/directory
@@ -198,16 +186,14 @@ standalone service. Do not route device identities through owner tokens or copy
 localhost Registry data into the product service.
 
 After confirming the account and service name, use a clean committed revision and
-portable Node on PATH. Dry-run output belongs under the root ignored `.local/`:
+portable Node on PATH. Build Output v1 lives under `apps/devices/.cloudflare/output/`:
 
 ```sh
 test -z "$(git status --porcelain)"
-node_modules/.bin/wrangler deploy --config apps/web/wrangler.devices.jsonc \
-  --var "BUILD_REVISION:$(git rev-parse HEAD)" \
-  --dry-run --outdir "$(pwd)/.local/device-worker-dry-run"
+BUILD_REVISION="$(git rev-parse HEAD)" npm --workspace @eagle/devices run build
+npm --workspace @eagle/devices run deploy:check
 # Only after authorization for this product deployment:
-node_modules/.bin/wrangler deploy --config apps/web/wrangler.devices.jsonc \
-  --var "BUILD_REVISION:$(git rev-parse HEAD)"
+npm --workspace @eagle/devices run deploy
 ```
 
 No D1 apply, shared-secret upload, website build or npm publication is required.

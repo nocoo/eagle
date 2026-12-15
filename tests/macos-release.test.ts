@@ -27,11 +27,16 @@ test("the live app version is the manifest's claim, not the app's source version
     /Support\/Version\.json/,
     "deploy must not publish the app's source version",
   );
-  const example = readFileSync("apps/web/wrangler.example.jsonc", "utf8");
+  const config = readFileSync("apps/web/cloudflare.config.ts", "utf8");
   assert.doesNotMatch(
-    example,
-    /MACOS_VERSION|MACOS_RELEASE_URL/,
-    "the deployment config must not carry a second app version",
+    config,
+    /Support\/Version\.json/,
+    "the deployment config must not read the app's source version",
+  );
+  assert.doesNotMatch(
+    config,
+    /MACOS_VERSION:\s*bindings\.text\(["']\d/,
+    "the deployment config must not hardcode a second app version",
   );
 });
 

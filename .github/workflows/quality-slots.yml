@@ -1,5 +1,6 @@
-# System1 quality slots, native mode (system1-quality v1.3.0, base-ci v2026.24).
-# L2 Runtime and P1 Package are declared `na` and stay skipped.
+# System1 quality slots, native mode (system1-quality v1.3.0, base-ci v2026.26).
+# L2 Runtime is declared `na` and stays skipped.
+# P1 Package runs `cf deploy --prebuilt --dry-run` against the B1 Build Output v1 artifact.
 # macOS checks are mapped into S2: Lint (Swift & Design), B1: Build (macOS), L1: Unit (macOS App / Bots Swift / Design / Focus), and L3: Integration (macOS).
 name: Quality slots
 
@@ -150,16 +151,18 @@ jobs:
           install-policy: blocked
       - name: Build web bundle
         env:
+          BUILD_REVISION: ${{ github.sha }}
           VITE_PRODUCTION_ORIGIN: ${{ vars.EAGLE_PRODUCTION_ORIGIN || 'https://eagle.hexly.ai' }}
           VITE_PRODUCTION_INGEST_ORIGIN: ${{ vars.EAGLE_INGEST_ORIGIN || 'https://eagle-ingest.hexly.ai' }}
         run: npm run build
       - name: Build agent bundle
         run: npm --workspace @nocoo/eagle-agent run build
-      - name: Upload web dist artifact for L4 E2E
+      - name: Upload Build Output v1 artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: web-dist
-          path: apps/web/dist/
+          name: cf-output-${{ github.sha }}
+          path: apps/web/.cloudflare/output
+          if-no-files-found: error
           retention-days: 1
       - name: Upload agent dist artifact for L1 macOS
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -522,11 +525,11 @@ jobs:
         with:
           package-manager: npm
           browsers: chromium
-      - name: Download B1 web dist artifact
+      - name: Download Build Output v1 artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: web-dist
-          path: apps/web/dist
+          name: cf-output-${{ github.sha }}
+          path: apps/web/.cloudflare/output
       - name: Run browser E2E smoke tests
         run: npm run test:browser
       - name: Record tested SHA
@@ -536,10 +539,32 @@ jobs:
 
   p1-package:
     name: "P1: Package"
-    if: ${{ vars.ENABLE_P1_PACKAGE == 'true' }}
+    needs:
+      - b1-build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tested-sha: ${{ steps.record-sha.outputs.sha }}
     steps:
-      - run: echo "N/A — root package is private; agent packing tested inside L1"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nocoo/base-ci/.github/actions/setup-js@88a1b548af2b2243e4e5a6b0e9f083868a2f746f # v2026.26
+        with:
+          package-manager: npm
+          node-version: "26.12.1"
+          install-policy: blocked
+      - name: Download Build Output v1 artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: cf-output-${{ github.sha }}
+          path: apps/web/.cloudflare/output
+      - name: Dry-run Worker deploy package
+        run: npm run deploy:check
+      - name: Record tested SHA
+        id: record-sha
+        if: always()
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   z1-gate:
     name: "Z1: Gate"
@@ -589,6 +614,6 @@ jobs:
             l1-unit-focus=L1: Unit (Focus)
             l3-integration=L3: Integration (macOS)
             l4-e2e=L4: E2E
+            p1-package=P1: Package
           skipped-jobs: |
             l2-runtime=L2: Runtime
-            p1-package=P1: Package

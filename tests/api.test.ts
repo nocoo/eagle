@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -16,6 +9,7 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import NativeWebSocket from "ws";
 import { viewerAuthorized } from "../apps/web/src/worker/auth.ts";
 import { report, telemetry } from "./fixtures.ts";
+import { bundleWorker } from "./worker-bundle.ts";
 
 let mf: Miniflare;
 const testStorage = mkdtempSync(join(tmpdir(), "eagle-api-"));
@@ -57,24 +51,10 @@ before(async () => {
     alg: "RS256",
   };
   viewer = await accessToken();
-  mkdirSync(".local/test-assets", { recursive: true });
-  writeFileSync(
-    ".local/test-assets/index.html",
-    "<!doctype html><title>API test</title>",
-  );
-  execFileSync(
-    "node_modules/.bin/wrangler",
-    [
-      "deploy",
-      "--config",
-      "apps/web/wrangler.example.jsonc",
-      "--dry-run",
-      "--outdir",
-      resolve(".local/test-worker"),
-      "--assets",
-      resolve(".local/test-assets"),
-    ],
-    { stdio: "pipe" },
+  await bundleWorker(
+    resolve("apps/web/src/worker/index.ts"),
+    resolve(".local/test-worker"),
+    "index.js",
   );
   options = convertV4MiniflareOptions({
     workers: [
@@ -282,15 +262,8 @@ test("the dashboard does not expose or provision the independent device service"
     const response = await request(path, undefined, viewer);
     assert.equal(response.status, 404);
   }
-  const config = JSON.parse(
-    readFileSync("apps/web/wrangler.example.jsonc", "utf8"),
-  );
-  assert.equal(
-    config.durable_objects.bindings.some((binding: { name: string }) =>
-      binding.name.startsWith("DEVICE_"),
-    ),
-    false,
-  );
+  const configSource = readFileSync("apps/web/cloudflare.config.ts", "utf8");
+  assert.doesNotMatch(configSource, /\bDEVICE_/);
 });
 test("fail-closed auth, machine scoping, versions, body limits and no token persistence", async () => {
   assert.equal(

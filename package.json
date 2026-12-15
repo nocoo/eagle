@@ -11,14 +11,17 @@
   "type": "module",
   "workspaces": [
     "apps/web",
+    "apps/devices",
     "packages/contracts",
     "packages/agent"
   ],
   "scripts": {
     "dev": "npm --workspace @eagle/web run dev",
     "dev:api": "npm --workspace @eagle/web run dev:api",
+    "cf:typegen": "npm --workspace @eagle/web run cf:typegen",
     "build": "npm --workspace @eagle/web run build",
-    "typecheck": "tsc --noEmit",
+    "deploy:check": "npm --workspace @eagle/web run deploy:check",
+    "typecheck": "npm run cf:typegen && tsc --noEmit",
     "lint": "biome check . --error-on-warnings",
     "format": "biome check --write .",
     "test": "node --test tests/*.test.ts",
@@ -49,7 +52,8 @@
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "c8": "^12.0.0",
-    "miniflare": "5.20260918.0-alpha",
+    "cf": "1.0.0",
+    "miniflare": "5.20261207.0",
     "typescript": "7.0.2",
     "ws": "8.23.1",
     "zod": "^4.6.7"

@@ -16,7 +16,10 @@
   "include": [
     "apps/web/src",
     "apps/web/vite.config.ts",
-    "apps/web/worker-configuration.d.ts",
+    "apps/web/cloudflare.config.ts",
+    "apps/web/.cloudflare/types/index.d.ts",
+    "apps/devices/vite.config.ts",
+    "apps/devices/cloudflare.config.ts",
     "packages/contracts/src",
     "packages/agent",
     "scripts",

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import {
   existsSync,
@@ -17,6 +17,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import NativeWebSocket from "ws";
 import type { OperationRequest } from "../packages/contracts/src/devices.ts";
+import { bundleWorker } from "./worker-bundle.ts";
 
 type ApiBody = {
   challengeId: string;
@@ -29,6 +30,7 @@ type ApiBody = {
   directory: { devices: { deviceId: string }[] };
 };
 let mf: Miniflare;
+let awaitOrigin: string;
 mkdirSync(".local", { recursive: true });
 const root = mkdtempSync(resolve(".local/devapi-"));
 const base = "https://devices.test/api/devices/v1";
@@ -135,19 +137,7 @@ export class DeviceRegistry extends Registry {
 export default worker;
 `,
   );
-  execFileSync(
-    "node_modules/.bin/wrangler",
-    [
-      "deploy",
-      entry,
-      "--dry-run",
-      "--config",
-      "apps/web/wrangler.devices.example.jsonc",
-      "--outdir",
-      join(root, "worker"),
-    ],
-    { stdio: "pipe" },
-  );
+  await bundleWorker(entry, join(root, "worker"));
   mf = new Miniflare({
     ...convertV4MiniflareOptions({
       workers: [
@@ -167,7 +157,7 @@ export default worker;
     }),
     unsafeInspectDurableObjects: true,
   });
-  await mf.ready;
+  awaitOrigin = (await mf.ready).origin;
   await mf.dispatchFetch(`${base}/directory`);
 });
 beforeEach(async () => {
@@ -1779,10 +1769,6 @@ test("slow management body cannot outlive session revocation or expiry", async (
     const after = await storage.exec("SELECT count(*) n FROM pairings");
     assert.equal(after[0].n, before[0].n);
   }
-});
-let awaitOrigin: string;
-before(async () => {
-  awaitOrigin = (await mf.ready).origin;
 });
 
 test("registration metadata changes advance grouped and ungrouped directory revision", async () => {

@@ -79,16 +79,15 @@ Requires Node.js 24+ and npm, with Herdr for actual collection. Install dependen
 npm ci
 ```
 
-Create an ignored `.dev.vars` with an `AGENT_SIGNING_KEY` of at least 32 random characters and set the file mode to `0600`. Use `LOCAL_DEV="true"` for local viewing, with optional `LOCAL_USER_EMAIL` for avatar preview. Optional `AGENT_TOKENS` retains existing machine credentials. Restart Wrangler after changing secrets.
+Create an ignored `.dev.vars` with an `AGENT_SIGNING_KEY` of at least 32 random characters and set the file mode to `0600`. Use `LOCAL_DEV="true"` for local viewing, with optional `LOCAL_USER_EMAIL` for avatar preview. Optional `AGENT_TOKENS` retains existing machine credentials. Restart `cf dev` after changing secrets.
 
 ```sh
-npm run db:local
-npm run dev:api
-# In a second terminal:
 npm run dev
+# Or run standalone Worker API on :37053:
+npm run dev:api
 ```
 
-With the local Caddy mapping configured, use [eagle.dev.hexly.ai](https://eagle.dev.hexly.ai). Vite, Worker and inspector use ports `7053`, `37053` and `38053`; browser tests use `27053`, and `17053` is reserved for standalone API E2E. Development, test and production storage are separate.
+With the local Caddy mapping configured, use [eagle.dev.hexly.ai](https://eagle.dev.hexly.ai). Vite + Worker listen on `7053` (`37053` for standalone API); browser tests use `27053`, and `17053` is reserved for standalone API E2E. Development, test and production storage are separate.
 
 ```sh
 npm run build

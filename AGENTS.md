@@ -6,8 +6,8 @@ Docs: [README](README.md) · [Deployment](docs/DEPLOYMENT.md) · [Agent](docs/AG
 ## Commands & Pitfalls
 
 - Official Node 24+ (no Homebrew dylibs) required for gates/hooks: `device-runtime` bundles `process.execPath`.
-- Run `npm run dev:api` (`:37053`, insp. `:38053`) and `npm run dev` (`:7053`, `eagle.dev.hexly.ai`) separately.
-- Secrets in ignored `apps/web/.dev.vars` (`0600`: `AGENT_SIGNING_KEY` >=32 chars, `LOCAL_DEV="true"`); restart Wrangler on edit.
+- Run `npm run dev` (`:7053`, `eagle.dev.hexly.ai`) for combined frontend + Worker via `cf dev`, or `npm run dev:api` (`:37053`) for standalone Worker API.
+- Secrets in ignored `apps/web/.dev.vars` (`0600`: `AGENT_SIGNING_KEY` >=32 chars, `LOCAL_DEV="true"`); restart `cf dev` on edit.
 - Isolated daemons (own locks): `npm --prefix apps/bots run check` (or `eval`), `npm --prefix apps/superagent run check`.
 - `npm run test:devices` needs `apps/bots` install + agent build; live collection needs Herdr (doc checks skip Agent).
 - Swift tests, `swift format`, 90% coverage (`Scripts/coverage.sh`) need Xcode (`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`).
@@ -27,14 +27,14 @@ Docs: [README](README.md) · [Deployment](docs/DEPLOYMENT.md) · [Agent](docs/AG
 - Update Bots docs with code; [PROTOCOL](docs/bots/PROTOCOL.md) v1 is additive, `fixtures/bots-protocol/` normative, new features flagged.
 - Bots crossings log layer + `trace`; only innermost failure logs `error`, asserted by tests ([OBSERVABILITY](docs/bots/OBSERVABILITY.md)).
 - Drive Bots evals via `eagle-dev` (`~/.config/eagle-dev/token`) after trigger/tool edits; keep permission tests in `apps/bots/test`.
-- CD ([pipeline.yml](.github/workflows/pipeline.yml)) deploys Worker on `main` after `Z1` reusing `B1` `web-dist` (`--prebuilt`) + `/api/live`.
+- CD ([pipeline.yml](.github/workflows/pipeline.yml)) deploys Worker on `main` after `Z1` reusing `B1` `cf-output` (`cf deploy --prebuilt`) + `/api/live`.
 
 ## Quality Exceptions
 
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml), `quality / Z1: Gate` required on `main`).
 
-- `L2 Runtime` & `P1 Package`: `N/A` (Miniflare DO + Agent packing run in `L1`); `c8` >=80% on `packages/contracts/src/**`; Swift >=90%.
-- `L3 (macOS)` reuses `B1` `eagle-cli`; `L4` reuses `B1` `apps/web/dist`; `test:focus` is CI-only. Hooks (`.githooks/`) never bypassed.
+- `L2 Runtime`: `N/A` (Miniflare DO + Agent packing run in `L1`); `P1 Package` runs `cf deploy --prebuilt --dry-run`; `c8` >=80% on `packages/contracts/src/**`; Swift >=90%.
+- `L3 (macOS)` reuses `B1` `eagle-cli`; `L4` reuses `B1` `apps/web/.cloudflare/output`; `test:focus` is CI-only. Hooks (`.githooks/`) never bypassed.
 
 ## Skills
 
@@ -45,8 +45,8 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 | Lane | Endpoint / State | Boundary |
 | --- | --- | --- |
-| Web dev | `eagle.dev.hexly.ai` -> `:7053` -> `:37053` (`:38053`) | Daily state; never seed prod or copy secrets |
-| Web test | Browser `:27053` (`apps/web/dist`); API `:17053` | Local Miniflare; own fixtures; pause clock |
+| Web dev | `eagle.dev.hexly.ai` -> `:7053` (or `:37053` API) | Daily state; never seed prod or copy secrets |
+| Web test | Browser `:27053` (`apps/web/.cloudflare/output`); API `:17053` | Local Miniflare; own fixtures; pause clock |
 | Prod | `eagle.hexly.ai` (UI), `eagle-ingest.hexly.ai` | Authorized ops only; read-only checks |
 
 macOS locks (`~/Library/Application Support/ai.hexly.eagle`; `{BOTS,SUPERAGENT,EAGLE}_{ROOT,PORT}` win):

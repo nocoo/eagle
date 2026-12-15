@@ -25,6 +25,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import WebSocket from "ws";
 import { canonicalDeviceJSON } from "../../packages/contracts/src/devices.ts";
+import { bundleWorker } from "../worker-bundle.ts";
 
 type JSONRecord = Record<string, unknown>;
 type Directory = {
@@ -289,19 +290,7 @@ export default {
 };
 `,
   );
-  execFileSync(
-    resolve("node_modules/.bin/wrangler"),
-    [
-      "deploy",
-      join(directory, "entry.ts"),
-      "--dry-run",
-      "--config",
-      "apps/web/wrangler.devices.example.jsonc",
-      "--outdir",
-      join(directory, "worker"),
-    ],
-    { stdio: "pipe" },
-  );
+  await bundleWorker(join(directory, "entry.ts"), join(directory, "worker"));
   const mf = new Miniflare({
     ...convertV4MiniflareOptions({
       workers: [

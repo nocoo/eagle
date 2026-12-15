@@ -80,15 +80,15 @@ CPU、GPU、内存、磁盘、网络与风扇六张只读卡片显示最近一�
 npm ci
 ```
 
-在忽略提交的 `.dev.vars` 中配置至少 32 个随机字符的 `AGENT_SIGNING_KEY`，文件权限设为 `0600`。本地浏览设置 `LOCAL_DEV="true"`；可选 `LOCAL_USER_EMAIL` 用于头像预览。已有机器凭据可通过可选的 `AGENT_TOKENS` 保留。修改 secret 后重启 Wrangler。
+在忽略提交的 `.dev.vars` 中配置至少 32 个随机字符的 `AGENT_SIGNING_KEY`，文件权限设为 `0600`。本地浏览设置 `LOCAL_DEV="true"`；可选 `LOCAL_USER_EMAIL` 用于头像预览。已有机器凭据可通过可选的 `AGENT_TOKENS` 保留。修改 secret 后重启 `cf dev`。
 
 ```sh
-npm run dev:api
-# 另开一个终端：
 npm run dev
+# 如需在独立端口启动 Worker API（:37053）：
+npm run dev:api
 ```
 
-本机已配置 Caddy 时使用 [eagle.dev.hexly.ai](https://eagle.dev.hexly.ai)。Vite / Worker / inspector 分别监听 `7053` / `37053` / `38053`；浏览器测试使用 `27053`，独立 API E2E 保留 `17053`。开发、测试和生产数据分开存放。
+本机已配置 Caddy 时使用 [eagle.dev.hexly.ai](https://eagle.dev.hexly.ai)。Vite + Worker 监听 `7053`（独立 API 端口 `37053`）；浏览器测试使用 `27053`，独立 API E2E 保留 `17053`。开发、测试和生产数据分开存放。
 
 ```sh
 npm run build

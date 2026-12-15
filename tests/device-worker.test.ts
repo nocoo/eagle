@@ -1,30 +1,43 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import { bundleWorker } from "./worker-bundle.ts";
 
-const configuration = "apps/web/wrangler.devices.example.jsonc";
-const config = JSON.parse(readFileSync(configuration, "utf8")) as {
-  name: string;
-  main: string;
-  compatibility_date: string;
-  compatibility_flags: string[];
-  durable_objects: { bindings: { name: string; class_name: string }[] };
-  migrations: { tag: string; new_sqlite_classes: string[] }[];
-  vars: Record<string, string>;
-};
+const devicesDir = resolve("apps/devices");
+const outputDir = join(devicesDir, ".cloudflare/output/v1/workers/default");
+const workerConfigPath = join(outputDir, "worker.config.json");
+const bundlePath = join(outputDir, "bundle/index.js");
 const origin = "https://eagle-devices.mxhan.workers.dev";
 const revision = "local-device-worker-revision";
 mkdirSync(".local", { recursive: true });
 const root = mkdtempSync(resolve(".local/device-worker-"));
 let mf: Miniflare;
-let metadata: {
-  inputs: Record<string, unknown>;
-  outputs: Record<string, { exports: string[] }>;
+let workerConfig: {
+  name: string;
+  compatibilityDate: string;
+  compatibilityFlags: string[];
+  workersDev: boolean;
+  previewUrls: boolean;
+  domains: string[];
+  exports: Record<string, { type: string; storage?: string }>;
+  env: Record<
+    string,
+    | { type: "durable-object"; worker: string; exportName: string }
+    | { type: "text"; value: string }
+  >;
 };
+let moduleIds: string[] = [];
+let bundleExports: string[] = [];
 
 before(async () => {
   const childEnvironment: NodeJS.ProcessEnv = { ...process.env };
@@ -35,51 +48,62 @@ before(async () => {
     CI: "true",
     TMPDIR: join(root, "tmp"),
     XDG_CONFIG_HOME: join(root, "config"),
-    WRANGLER_LOG_PATH: join(root, "wrangler.log"),
-    WRANGLER_SEND_METRICS: "false",
     CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false",
+    BUILD_REVISION: revision,
   });
-  const output = execFileSync(
-    process.execPath,
-    [
-      "node_modules/wrangler/bin/wrangler.js",
-      "deploy",
-      "--dry-run",
-      "--config",
-      configuration,
-      "--outdir",
-      join(root, "bundle"),
-      "--metafile",
-      join(root, "metadata.json"),
-      "--var",
-      `BUILD_REVISION:${revision}`,
-    ],
-    { encoding: "utf8", env: childEnvironment, timeout: 30000 },
-  );
+  const output = execFileSync(resolve("node_modules/.bin/cf"), ["build"], {
+    cwd: devicesDir,
+    encoding: "utf8",
+    env: childEnvironment,
+    timeout: 30000,
+  });
   process.stdout.write(output);
-  metadata = JSON.parse(readFileSync(join(root, "metadata.json"), "utf8"));
-  const sqlite = new Set(
-    config.migrations.flatMap((m) => m.new_sqlite_classes),
+  workerConfig = JSON.parse(readFileSync(workerConfigPath, "utf8"));
+  const entryChunk = await bundleWorker(
+    resolve("apps/web/src/worker/device-service.ts"),
+    join(root, "inspect"),
+    "device-service.js",
+  );
+  moduleIds = [...entryChunk.moduleIds];
+  bundleExports = [...entryChunk.exports];
+  const durableObjects = Object.fromEntries(
+    Object.entries(workerConfig.env)
+      .filter(
+        (
+          entry,
+        ): entry is [
+          string,
+          { type: "durable-object"; worker: string; exportName: string },
+        ] => entry[1].type === "durable-object",
+      )
+      .map(([name, binding]) => [
+        name,
+        {
+          className: binding.exportName,
+          useSQLite:
+            workerConfig.exports[binding.exportName]?.storage === "sqlite",
+        },
+      ]),
+  );
+  const textBindings = Object.fromEntries(
+    Object.entries(workerConfig.env)
+      .filter(
+        (entry): entry is [string, { type: "text"; value: string }] =>
+          entry[1].type === "text",
+      )
+      .map(([name, binding]) => [name, binding.value]),
   );
   mf = new Miniflare({
     ...convertV4MiniflareOptions({
       workers: [
         {
-          name: config.name,
+          name: workerConfig.name,
           modules: true,
-          scriptPath: join(root, "bundle/device-service.js"),
-          compatibilityDate: config.compatibility_date,
-          compatibilityFlags: config.compatibility_flags,
-          durableObjects: Object.fromEntries(
-            config.durable_objects.bindings.map((binding) => [
-              binding.name,
-              {
-                className: binding.class_name,
-                useSQLite: sqlite.has(binding.class_name),
-              },
-            ]),
-          ),
-          bindings: { ...config.vars, BUILD_REVISION: revision },
+          scriptPath: bundlePath,
+          compatibilityDate: workerConfig.compatibilityDate,
+          compatibilityFlags: workerConfig.compatibilityFlags,
+          durableObjects,
+          bindings: textBindings,
         },
       ],
     }),
@@ -94,40 +118,52 @@ after(async () => {
 });
 
 test("the standalone deployment builds only device code and binds only its two SQLite DOs", async () => {
-  assert.deepEqual(JSON.parse(readFileSync(configuration, "utf8")), {
-    $schema: "node_modules/wrangler/config-schema.json",
-    name: "eagle-devices",
-    // The deployment is the owner's account (whatever wrangler is logged into) on its own
-    // custom domain, never a `workers.dev` hostname and never a committed account id.
-    main: "src/worker/device-service.ts",
-    compatibility_date: "2026-09-19",
-    compatibility_flags: ["nodejs_compat"],
-    workers_dev: false,
-    preview_urls: false,
-    routes: [{ pattern: "devices.example.com", custom_domain: true }],
-    durable_objects: {
-      bindings: [
-        { name: "DEVICE_REGISTRY", class_name: "DeviceRegistry" },
-        { name: "DEVICE_EXECUTION", class_name: "DeviceExecution" },
-      ],
-    },
-    migrations: [
-      { tag: "v1", new_sqlite_classes: ["DeviceRegistry", "DeviceExecution"] },
-    ],
-    vars: { BUILD_REVISION: "development" },
-  });
+  assert.equal(existsSync(join(outputDir, "assets")), false);
   assert.deepEqual(
-    Object.keys(metadata.inputs)
+    {
+      name: workerConfig.name,
+      compatibilityDate: workerConfig.compatibilityDate,
+      compatibilityFlags: workerConfig.compatibilityFlags,
+      workersDev: workerConfig.workersDev,
+      previewUrls: workerConfig.previewUrls,
+      domains: workerConfig.domains,
+      exports: workerConfig.exports,
+      env: workerConfig.env,
+    },
+    {
+      name: "eagle-devices",
+      compatibilityDate: "2026-09-19",
+      compatibilityFlags: ["nodejs_compat"],
+      workersDev: false,
+      previewUrls: false,
+      domains: ["eagle-devices.hexly.ai"],
+      exports: {
+        DeviceRegistry: { type: "durable-object", storage: "sqlite" },
+        DeviceExecution: { type: "durable-object", storage: "sqlite" },
+      },
+      env: {
+        DEVICE_REGISTRY: {
+          type: "durable-object",
+          worker: "eagle-devices",
+          exportName: "DeviceRegistry",
+        },
+        DEVICE_EXECUTION: {
+          type: "durable-object",
+          worker: "eagle-devices",
+          exportName: "DeviceExecution",
+        },
+        BUILD_REVISION: { type: "text", value: revision },
+      },
+    },
+  );
+  assert.deepEqual(
+    moduleIds
       .filter((path) => path.includes("src/worker/"))
       .map((path) => basename(path))
       .sort(),
     ["device-execution.ts", "device-registry.ts", "device-service.ts"],
   );
-  const bundle = Object.entries(metadata.outputs).find(([path]) =>
-    path.endsWith("/device-service.js"),
-  );
-  assert(bundle);
-  assert.deepEqual(bundle[1].exports.sort(), [
+  assert.deepEqual(bundleExports.sort(), [
     "DeviceExecution",
     "DeviceRegistry",
     "default",

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const git = (...args: string[]) =>
   execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -17,45 +17,42 @@ const manifest = JSON.parse(readFileSync("package.json", "utf8")) as {
 };
 const macosVersion = manifest.config?.publishedMacosVersion;
 const macosReleaseUrl = manifest.config?.macosReleaseUrl;
-// The tracked repository carries only an example. A deployment names its own configuration:
-// the local file when one exists, otherwise the JSON in EAGLE_WRANGLER_CONFIG (CI secret).
-const configPath = "apps/web/wrangler.jsonc";
-const inline = process.env.EAGLE_WRANGLER_CONFIG?.trim();
-if (!existsSync(configPath)) {
-  if (inline === undefined || inline === "") {
-    throw new Error(
-      "no deployment configuration: create apps/web/wrangler.jsonc from its example, or set EAGLE_WRANGLER_CONFIG",
-    );
-  }
-  mkdirSync(dirname(configPath), { recursive: true });
-  writeFileSync(configPath, `${inline}\n`, { mode: 0o600 });
-}
+const cfBin = resolve("node_modules/.bin/cf");
+const webDir = resolve("apps/web");
+const workerConfigPath = resolve(
+  webDir,
+  ".cloudflare/output/v1/workers/default/worker.config.json",
+);
+const env: NodeJS.ProcessEnv = {
+  ...process.env,
+  BUILD_REVISION: revision,
+  ...(macosVersion === undefined ? {} : { MACOS_VERSION: macosVersion }),
+  ...(macosReleaseUrl === undefined
+    ? {}
+    : { MACOS_RELEASE_URL: macosReleaseUrl }),
+};
+
 const prebuilt = process.argv.includes("--prebuilt");
 if (prebuilt) {
-  if (!existsSync("apps/web/dist/index.html")) {
+  if (!existsSync(workerConfigPath)) {
     throw new Error(
-      "prebuilt web artifact missing: apps/web/dist/index.html not found",
+      "prebuilt web artifact missing: apps/web/.cloudflare/output/v1/workers/default/worker.config.json not found",
+    );
+  }
+  const workerConfig = JSON.parse(readFileSync(workerConfigPath, "utf8")) as {
+    env?: Record<string, { value?: string }>;
+  };
+  if (workerConfig.env?.BUILD_REVISION?.value !== revision) {
+    throw new Error(
+      `prebuilt artifact revision ${workerConfig.env?.BUILD_REVISION?.value ?? "missing"} does not match HEAD ${revision}`,
     );
   }
 } else {
-  execFileSync("npm", ["--workspace", "@eagle/web", "run", "build"], {
-    stdio: "inherit",
-  });
+  execFileSync(cfBin, ["build"], { cwd: webDir, env, stdio: "inherit" });
 }
-execFileSync(
-  "node_modules/.bin/wrangler",
-  [
-    "deploy",
-    "--config",
-    configPath,
-    "--var",
-    `BUILD_REVISION:${revision}`,
-    ...(macosVersion === undefined
-      ? []
-      : ["--var", `MACOS_VERSION:${macosVersion}`]),
-    ...(macosReleaseUrl === undefined
-      ? []
-      : ["--var", `MACOS_RELEASE_URL:${macosReleaseUrl}`]),
-  ],
-  { stdio: "inherit" },
-);
+
+execFileSync(cfBin, ["deploy", "--prebuilt", "--mode", "production"], {
+  cwd: webDir,
+  env,
+  stdio: "inherit",
+});

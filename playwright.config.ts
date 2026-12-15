@@ -11,6 +11,7 @@ export default defineConfig({
       : "npm --workspace @eagle/web run build && npm --workspace @eagle/web exec -- vite preview --host 127.0.0.1 --port 27053 --strictPort",
     url: "http://127.0.0.1:27053",
     reuseExistingServer: false,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
   projects: [
     {
