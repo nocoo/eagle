@@ -72,6 +72,22 @@ function fixture(
     chmodSync(join(root, ".githooks/pre-commit"), 0o755);
     chmodSync(join(root, "scripts/l1-index-gate.sh"), 0o755);
     chmodSync(join(root, "scripts/check-test-focus.sh"), 0o755);
+    mkdirSync(join(root, "apps/web"), { recursive: true });
+    writeFileSync(
+      join(root, "apps/web/package.json"),
+      `${JSON.stringify(
+        {
+          name: "@eagle/web",
+          private: true,
+          type: "module",
+          scripts: {
+            "cf:typegen": 'node -e ""',
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
     mkdirSync(join(root, "apps/macos/Sources/EagleDesign"), {
       recursive: true,
     });
@@ -95,6 +111,7 @@ function fixture(
       "biome.json",
       "packages/contracts/src/canonical.ts",
       "tests/canonical-stub.test.ts",
+      "apps/web/package.json",
       "apps/macos",
       "tests/native/design-guard.test.ts",
     );
