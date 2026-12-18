@@ -64,6 +64,22 @@ async function fixture(
     chmodSync(join(root, "scripts/l1-index-gate.sh"), 0o755);
     chmodSync(join(root, "scripts/check-test-focus.sh"), 0o755);
     symlinkSync(join(repository, "node_modules"), join(root, "node_modules"));
+    mkdirSync(join(root, "apps/web"), { recursive: true });
+    writeFileSync(
+      join(root, "apps/web/package.json"),
+      `${JSON.stringify(
+        {
+          name: "@eagle/web",
+          private: true,
+          type: "module",
+          scripts: {
+            "cf:typegen": 'node -e ""',
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
     mkdirSync(join(root, "packages/contracts/src"), { recursive: true });
     mkdirSync(join(root, "tests"), { recursive: true });
     for (const file of [
@@ -139,6 +155,7 @@ test("mean handles values and empty input", () => {
       "tsconfig.json",
       "package.json",
       "package-lock.json",
+      "apps/web/package.json",
       "packages/contracts/src/mean.ts",
       "tests/mean.test.ts",
     );
