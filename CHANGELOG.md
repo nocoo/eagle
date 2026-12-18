@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.15.2 — 2026-12-18
+
+- Bump `nocoo/base-ci` pin to `v2026.27` (`a8a3184`) and CI Node.js to `26.15.1` (CVE-2026-143945).
+
 ## v0.15.1 — 2026-11-18
 
 - Upgrade the web dashboard to Basalt 3.5.1, use the package CSS contract, icons,
