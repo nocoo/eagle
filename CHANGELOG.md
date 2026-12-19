@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.15.3 — 2026-12-19
+
+- Migrate root linting, formatting, and typechecking from Biome to Bun 1.5.0 (`bunfig.toml`, `packageManager`, scripts, and hooks), removing `biome.json` and `@biomejs/biome`, and fix resulting lint and formatting issues across source and test files.
+- Bump `nocoo/base-ci` pins in `.github/workflows/pipeline.yml` and `.github/workflows/quality-slots.yml` to `v2026.28` (`75d55d94`), switching `S1` to `bun-check` (keeping `setup-js` npm for `@cloudflare/config` 1.2.0) and `S2` to `bun-lint-fmt`.
+- Run `gitleaks` on staged files and verify `bun.lock` parity in `.githooks/pre-commit`.
+
 ## v0.15.2 — 2026-12-18
 
 - Bump `nocoo/base-ci` pin to `v2026.27` (`a8a3184`) and CI Node.js to `26.15.1` (CVE-2026-143945).
