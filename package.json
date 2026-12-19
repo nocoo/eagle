@@ -9,6 +9,7 @@
   },
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "workspaces": [
     "apps/web",
     "apps/devices",
@@ -18,25 +19,27 @@
   "scripts": {
     "dev": "npm --workspace @eagle/web run dev",
     "dev:api": "npm --workspace @eagle/web run dev:api",
-    "cf:typegen": "npm --workspace @eagle/web run cf:typegen",
+    "cf:typegen": "bun --cwd apps/web run cf:typegen",
     "build": "npm --workspace @eagle/web run build",
     "deploy:check": "npm --workspace @eagle/web run deploy:check",
-    "typecheck": "npm run cf:typegen && tsc --noEmit",
-    "lint": "biome check . --error-on-warnings",
-    "format": "biome check --write .",
+    "typecheck": "bun run cf:typegen && bun check --no-script",
+    "lint": "bun lint --no-script --max-warnings=0",
+    "lint:fix": "bun lint --no-script --fix",
+    "format": "bun fmt --check --no-script",
+    "format:write": "bun fmt --no-script",
     "test": "node --test tests/*.test.ts",
     "test:coverage": "c8 node --test tests/*.test.ts",
-    "l1:gate": "npm run test:coverage && npm run typecheck && npm run lint && sh scripts/check-test-focus.sh",
+    "l1:gate": "npm run test:coverage && bun run typecheck && bun run format && bun run lint && sh scripts/check-test-focus.sh",
     "test:devices": "node --test tests/device-integration/*.test.ts",
     "test:browser": "playwright test",
     "test:focus": "node --test tests/native/composer-focus.test.ts",
     "check:design": "node apps/macos/Scripts/check-design.ts",
     "test:design": "node --test tests/native/design-*.test.ts",
-    "check": "npm run test && npm run typecheck && npm run lint && npm run build",
+    "check": "bun fmt --check --no-script && bun lint --no-script --max-warnings=0 && bun run typecheck",
     "deploy": "node scripts/deploy.ts",
     "agent": "node packages/agent/cli.ts",
     "prepare": "sh scripts/install-hooks.sh",
-    "verify": "npm run check && npm run test:browser"
+    "verify": "bun run test && bun run check && bun run build && bun run test:browser"
   },
   "overrides": {
     "cross-spawn": "^7.1.0",
@@ -48,7 +51,6 @@
     "ws": "8.23.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "c8": "^12.0.0",

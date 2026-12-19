@@ -386,9 +386,8 @@ test("always ask verifies operation-bound signature and paused blocks new operat
 });
 
 test("lost native ownership remains blocked across timeout/restart until original completion evidence", async () => {
-  const { NativeDeviceLeases } = await import(
-    "../packages/agent/device-native-leases.ts"
-  );
+  const { NativeDeviceLeases } =
+    await import("../packages/agent/device-native-leases.ts");
   const f = fixture();
   try {
     const leases = new NativeDeviceLeases(f.runtime, 30);

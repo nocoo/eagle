@@ -82,8 +82,7 @@ export const PolicyResultFrame = z
   })
   .refine((value) => !!value.policy !== !!value.error);
 export type PolicySetResult =
-  | { policy: DevicePolicy }
-  | { error: string; status: number };
+  { policy: DevicePolicy } | { error: string; status: number };
 export const DeviceApproval = z.strictObject({
   operationId: DeviceId,
   sourceDeviceId: DeviceId,

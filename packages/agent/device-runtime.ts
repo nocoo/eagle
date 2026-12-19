@@ -119,7 +119,7 @@ export class DeviceRuntime {
     } catch (error) {
       if (error instanceof OperationAdmissionError) throw error;
       this.unhealthy = true;
-      throw new Error("policy_result_unknown_refresh_target");
+      throw new Error("policy_result_unknown_refresh_target", { cause: error });
     }
   }
   private scope(source: Device, request: OperationRequest): OperationScope {
@@ -396,7 +396,7 @@ export class DeviceRuntime {
     if (operation.kind === "native") throw new Error("invalid_native");
     const path = resolve(operation.path);
     if (signal.aborted) return { ...empty, state: "cancelled" };
-    let output = "";
+    let output: string;
     if (operation.kind === "file.read") {
       const file = await open(path, "r");
       try {

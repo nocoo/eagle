@@ -299,9 +299,10 @@ export function Realtime({
   const panes = topology?.tabs.flatMap((t) => t.panes) ?? [];
   const pane =
     panes.find((p) => p.id === selected) ?? (!selected ? panes[0] : undefined);
+  const paneId = pane?.id;
   useEffect(() => {
-    if (pane) onPaneChange?.(pane.id);
-  }, [pane?.id, onPaneChange]);
+    if (paneId) onPaneChange?.(paneId);
+  }, [paneId, onPaneChange]);
   const tab = topology?.tabs.find((t) =>
     t.panes.some((p) => p.id === pane?.id),
   );

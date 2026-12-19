@@ -9,6 +9,7 @@ if [ ! -d node_modules ]; then
 fi
 
 npm run test:coverage
-npm run typecheck
-npm run lint
+bun run typecheck
+bun fmt --check --no-script
+bun lint --no-script --max-warnings=0
 sh scripts/check-test-focus.sh

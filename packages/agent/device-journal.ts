@@ -37,8 +37,7 @@ export type OperationScope = {
   sourceBotId?: string;
 };
 export type OutgoingScope =
-  | { kind: "local" }
-  | { kind: "remote"; origin: string };
+  { kind: "local" } | { kind: "remote"; origin: string };
 
 type Row = {
   id: string;
@@ -222,10 +221,12 @@ export class OperationJournal {
       // outcome evidence or give the original operation another admission.
       if (this.bootSessionId)
         this.database
-          .prepare(`UPDATE operations
+          .prepare(
+            `UPDATE operations
           SET state='unknown',exit_code=NULL,native_blocked=0
           WHERE native_blocked=1 AND native_boot_session_id IS NOT NULL
-            AND native_boot_session_id<>?`)
+            AND native_boot_session_id<>?`,
+          )
           .run(this.bootSessionId);
     } catch (error) {
       database?.close();
@@ -565,8 +566,7 @@ export class OperationJournal {
         "SELECT target,digest,source_bot FROM outgoing_operation_intents WHERE id=?",
       )
       .get(request.operationId) as
-      | { target: string; digest: string; source_bot: string | null }
-      | undefined;
+      { target: string; digest: string; source_bot: string | null } | undefined;
     if (
       row &&
       (row.target !== request.targetDeviceId ||

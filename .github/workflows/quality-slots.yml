@@ -1,4 +1,7 @@
-# System1 quality slots, native mode (system1-quality v1.3.0, base-ci v2026.27).
+# System1 quality slots, native mode (system1-quality v1.3.0, base-ci v2026.28).
+# S1: Types uses setup-js (npm, @cloudflare/config 1.2.0) + bun-check (install-deps: false) because bun.lock is pinned offline at @cloudflare/config 1.0.0.
+# S2: Lint uses Bun 1.5.0 thin action without Node/node_modules.
+# L1: Unit remains on Node 26 + c8 (Miniflare undici/ECONNRESET, NODE_USE_ENV_PROXY, npm-cli.js, and BRF/BRH branch coverage).
 # L2 Runtime is declared `na` and stays skipped.
 # P1 Package runs `cf deploy --prebuilt --dry-run` against the B1 Build Output v1 artifact.
 # macOS checks are mapped into S2: Lint (Swift & Design), B1: Build (macOS), L1: Unit (macOS App / Bots Swift / Design / Focus), and L3: Integration (macOS).
@@ -26,13 +29,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/setup-js@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/setup-js@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           package-manager: npm
           node-version: "26.15.1"
           install-policy: blocked
-      - name: TypeScript check
-        run: npm run typecheck
+      - uses: nocoo/base-ci/.github/actions/bun-check@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
+        with:
+          bun-version: "1.5.0"
+          install-deps: "false"
+          pre-command: bun run cf:typegen
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -48,13 +54,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/setup-js@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/bun-lint-fmt@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
-          package-manager: npm
-          node-version: "26.15.1"
-          install-policy: blocked
-      - name: Biome lint
-        run: npm run lint
+          bun-version: "1.5.0"
+          install-deps: "false"
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -93,7 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/lint-workflows@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/lint-workflows@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -110,7 +113,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-      - uses: nocoo/base-ci/.github/actions/scan-secrets@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/scan-secrets@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
       - name: Record tested SHA
         id: record-sha
         if: always()
@@ -126,7 +129,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/scan-dependencies@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/scan-dependencies@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           lockfiles: "package-lock.json,apps/bots/package-lock.json"
       - name: Record tested SHA
@@ -144,7 +147,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/setup-js@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/setup-js@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           package-manager: npm
           node-version: "26.15.1"
@@ -238,7 +241,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/setup-js@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/setup-js@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           package-manager: npm
           node-version: "26.15.1"
@@ -516,12 +519,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/setup-js@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/setup-js@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           package-manager: npm
           node-version: "26.15.1"
           install-policy: blocked
-      - uses: nocoo/base-ci/.github/actions/setup-playwright@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/setup-playwright@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           package-manager: npm
           browsers: chromium
@@ -549,7 +552,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: nocoo/base-ci/.github/actions/setup-js@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+      - uses: nocoo/base-ci/.github/actions/setup-js@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           package-manager: npm
           node-version: "26.15.1"
@@ -594,7 +597,7 @@ jobs:
     steps:
       - name: Validate all quality slots and tested SHAs
         id: gate
-        uses: nocoo/base-ci/.github/actions/z1-gate@a8a318475855b73cf5bdb642ddacb6d5dad5670c # v2026.27
+        uses: nocoo/base-ci/.github/actions/z1-gate@75d55d94f2e58d570dac29bcda444b4ffa7b6efd # v2026.28
         with:
           needs-json: ${{ toJSON(needs) }}
           expected-sha: ${{ github.sha }}

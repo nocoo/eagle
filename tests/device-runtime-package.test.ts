@@ -332,9 +332,8 @@ test("assembly refuses an existing output and leaves source locks unchanged on a
 });
 
 test("the pruner drops development artifacts and keeps what runs", async () => {
-  const { pruneDevelopmentFiles } = (await import(
-    "../apps/macos/Scripts/assemble-device-runtime.ts"
-  )) as typeof import("../apps/macos/Scripts/assemble-device-runtime.ts");
+  const { pruneDevelopmentFiles } =
+    (await import("../apps/macos/Scripts/assemble-device-runtime.ts")) as typeof import("../apps/macos/Scripts/assemble-device-runtime.ts");
   const root = mkdtempSync(join(tmpdir(), "eagle-runtime-prune-"));
   try {
     const pkg = join(root, "bots/node_modules/pkg");

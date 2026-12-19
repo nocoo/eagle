@@ -229,7 +229,7 @@ export class DeviceCloud {
         /^[a-z][a-z0-9_]{0,80}$/.test(error.message)
       )
         throw error;
-      throw new Error("policy_result_unknown_refresh_target");
+      throw new Error("policy_result_unknown_refresh_target", { cause: error });
     }
   }
   private wsUrl(target: string, role: "agent" | "request"): string {
@@ -272,8 +272,7 @@ export class DeviceCloud {
       let renewalTimer: ReturnType<typeof setTimeout> | undefined;
       let renewalDeadline: ReturnType<typeof setTimeout> | undefined;
       let pendingRenewal:
-        | { requestId: string; token: string; expiresAt: number }
-        | undefined;
+        { requestId: string; token: string; expiresAt: number } | undefined;
       const queueRenewal = (delay: number) => {
         clearTimeout(renewalTimer);
         const timer = setTimeout(() => {

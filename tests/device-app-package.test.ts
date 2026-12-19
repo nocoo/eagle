@@ -221,9 +221,8 @@ test("candidate assembly retains localhost when the CLI service URL is empty", (
 });
 
 test("candidate job lookup accepts only its own build or the legacy service", async () => {
-  const { deviceCandidateServiceLabel } = await import(
-    "../apps/macos/Scripts/assemble-device-app.ts"
-  );
+  const { deviceCandidateServiceLabel } =
+    await import("../apps/macos/Scripts/assemble-device-app.ts");
   const f = fixture();
   try {
     assert.equal(prepare(f).status, 0);
@@ -339,9 +338,8 @@ test("release assembly keeps an explicit build-time origin when one is given", (
 });
 
 test("nested signing preserves Node, signs helper before App, and propagates verification failures", async () => {
-  const { signDeviceBundle } = await import(
-    "../apps/macos/Scripts/assemble-device-app.ts"
-  );
+  const { signDeviceBundle } =
+    await import("../apps/macos/Scripts/assemble-device-app.ts");
   const f = fixture();
   try {
     const result = prepare(f);
@@ -408,9 +406,8 @@ test("nested signing preserves Node, signs helper before App, and propagates ver
 });
 
 test("runtime copy preserves relocatable internal bin links and the original Node bytes", async () => {
-  const { copyDeviceRuntime } = await import(
-    "../apps/macos/Scripts/assemble-device-app.ts"
-  );
+  const { copyDeviceRuntime } =
+    await import("../apps/macos/Scripts/assemble-device-app.ts");
   const f = fixture();
   try {
     const source = join(f.root, "runtime-source");

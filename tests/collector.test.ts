@@ -239,9 +239,8 @@ test("portable conversation identity changes with the latest real user prompt", 
 });
 
 test("native Grok/Pi finals belong only to the latest real user task and never certify tests", async () => {
-  const { conversationEvidence } = await import(
-    "../packages/agent/collector.ts"
-  );
+  const { conversationEvidence } =
+    await import("../packages/agent/collector.ts");
   const at = "2026-09-19T10:00:00.000Z";
   const grok = [
     { type: "user", content: "Ship A" },

@@ -29,8 +29,7 @@ test("production proxy scopes HTTP writes and websocket traffic to authenticated
       origin: request.headers.origin,
       authorization: request.headers.authorization,
       assertion: request.headers["cf-access-jwt-assertion"] as
-        | string
-        | undefined,
+        string | undefined,
       body,
     });
     if (request.url === "/api/v1/me?redirect=1") {

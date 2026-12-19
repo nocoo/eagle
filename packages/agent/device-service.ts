@@ -299,8 +299,7 @@ export async function runDeviceService(): Promise<void> {
     if (!runtime) throw new Error("not_ready");
     const localRuntime = runtime;
     const device = localRuntime.device;
-    let next: DeviceCloud;
-    next = new DeviceCloud(
+    const next = new DeviceCloud(
       origin,
       device,
       localRuntime,

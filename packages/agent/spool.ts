@@ -25,14 +25,12 @@ export async function drainSpool(
       await unlink(path);
       sent++;
     } catch (error) {
-      if (
-        !(
-          error instanceof SyntaxError ||
-          error instanceof ZodError ||
-          (error instanceof UploadRejectedError &&
-            [400, 409, 413, 415].includes(error.status))
-        )
-      )
+      if (!(
+        error instanceof SyntaxError ||
+        error instanceof ZodError ||
+        (error instanceof UploadRejectedError &&
+          [400, 409, 413, 415].includes(error.status))
+      ))
         throw error;
       await mkdir(join(directory, "rejected"), {
         recursive: true,

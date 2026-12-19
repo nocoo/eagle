@@ -55,6 +55,7 @@ function fixture(
       ".c8rc.json",
       "package.json",
       "package-lock.json",
+      "bun.lock",
       "tsconfig.json",
       "scripts/l1-index-gate.sh",
       "scripts/check-test-focus.sh",
@@ -68,7 +69,7 @@ function fixture(
       copyFileSync(join(repository, file), join(root, file));
     }
     symlinkSync(join(repository, "node_modules"), join(root, "node_modules"));
-    copyFileSync(join(repository, "biome.json"), join(root, "biome.json"));
+    copyFileSync(join(repository, "bunfig.toml"), join(root, "bunfig.toml"));
     chmodSync(join(root, ".githooks/pre-commit"), 0o755);
     chmodSync(join(root, "scripts/l1-index-gate.sh"), 0o755);
     chmodSync(join(root, "scripts/check-test-focus.sh"), 0o755);
@@ -107,8 +108,9 @@ function fixture(
       ".c8rc.json",
       "package.json",
       "package-lock.json",
+      "bun.lock",
       "tsconfig.json",
-      "biome.json",
+      "bunfig.toml",
       "packages/contracts/src/canonical.ts",
       "tests/canonical-stub.test.ts",
       "apps/web/package.json",

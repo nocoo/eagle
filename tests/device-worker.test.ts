@@ -253,113 +253,128 @@ async function identity(name: string) {
   return { deviceId, token: session.sessionToken };
 }
 
-test("standalone routes reach the existing Registry and canonical per-device relay", {
-  timeout: 10000,
-}, async () => {
-  const [a, b] = await Promise.all([identity("local-a"), identity("local-b")]);
-  assert.equal((await call("/directory")).status, 401);
-  const invitation = await call("/pairings", a.token, {});
-  assert.equal(invitation.status, 200);
-  const { code } = (await invitation.json()) as { code: string };
-  const paired = await call("/pairings/redeem", b.token, {
-    requestId: randomUUID(),
-    code,
-  });
-  assert.equal(paired.status, 200);
-  const path = `/execution/${b.deviceId.toUpperCase()}`;
-  assert.equal((await call(`${path}/agent`)).status, 426);
-  const agentResponse = await mf.dispatchFetch(
-    `${origin}/api/devices/v1${path}/agent`,
-    { headers: { Upgrade: "websocket" } },
-  );
-  assert.equal(agentResponse.status, 101);
-  const agent = agentResponse.webSocket;
-  assert(agent);
-  agent.accept();
-  const ready = new Promise<string>((resolve) => {
-    agent.addEventListener("message", (event) => resolve(String(event.data)), {
-      once: true,
+test(
+  "standalone routes reach the existing Registry and canonical per-device relay",
+  {
+    timeout: 10000,
+  },
+  async () => {
+    const [a, b] = await Promise.all([
+      identity("local-a"),
+      identity("local-b"),
+    ]);
+    assert.equal((await call("/directory")).status, 401);
+    const invitation = await call("/pairings", a.token, {});
+    assert.equal(invitation.status, 200);
+    const { code } = (await invitation.json()) as { code: string };
+    const paired = await call("/pairings/redeem", b.token, {
+      requestId: randomUUID(),
+      code,
     });
-  });
-  agent.send(
-    JSON.stringify({
-      type: "authenticate",
-      sessionToken: b.token,
-      capabilities: ["command"],
-      policy: { mode: "all-approve", version: 1 },
-    }),
-  );
-  const authenticated = JSON.parse(await ready) as {
-    type: string;
-    expiresAt: number;
-  };
-  assert.equal(authenticated.type, "ready");
-  assert.equal(authenticated.expiresAt > Date.now(), true);
-  const directory = await call("/directory", a.token);
-  const devices = (await directory.json()) as {
-    devices: { deviceId: string; online: boolean | null }[];
-  };
-  assert.deepEqual(
-    devices.devices.map((d) => d.deviceId).sort(),
-    [a.deviceId, b.deviceId].sort(),
-  );
-  assert.equal(
-    devices.devices.find((d) => d.deviceId === b.deviceId)?.online,
-    true,
-  );
-  const callerResponse = await mf.dispatchFetch(
-    `${origin}/api/devices/v1${path}/request`,
-    { headers: { Upgrade: "websocket" } },
-  );
-  assert.equal(callerResponse.status, 101);
-  const caller = callerResponse.webSocket;
-  assert(caller);
-  caller.accept();
-  const request = {
-    requestId: randomUUID(),
-    operationId: randomUUID(),
-    targetDeviceId: b.deviceId,
-    action: "get",
-  };
-  const result = { status: "unknown", error: "operation_not_found" };
-  const response = new Promise<string>((resolve) => {
-    caller.addEventListener("message", (event) => resolve(String(event.data)), {
-      once: true,
-    });
-  });
-  agent.addEventListener(
-    "message",
-    (event) => {
-      const frame = JSON.parse(String(event.data)) as {
-        type: string;
-        sourceDeviceId: string;
-        request: typeof request;
-      };
-      assert.equal(frame.type, "operation");
-      assert.equal(frame.sourceDeviceId, a.deviceId);
-      assert.notEqual(frame.request.requestId, request.requestId);
-      agent.send(
-        JSON.stringify({
-          type: "result",
-          requestId: frame.request.requestId,
-          operationId: request.operationId,
-          targetDeviceId: b.deviceId,
-          result,
-        }),
+    assert.equal(paired.status, 200);
+    const path = `/execution/${b.deviceId.toUpperCase()}`;
+    assert.equal((await call(`${path}/agent`)).status, 426);
+    const agentResponse = await mf.dispatchFetch(
+      `${origin}/api/devices/v1${path}/agent`,
+      { headers: { Upgrade: "websocket" } },
+    );
+    assert.equal(agentResponse.status, 101);
+    const agent = agentResponse.webSocket;
+    assert(agent);
+    agent.accept();
+    const ready = new Promise<string>((resolve) => {
+      agent.addEventListener(
+        "message",
+        (event) => resolve(String(event.data)),
+        {
+          once: true,
+        },
       );
-    },
-    { once: true },
-  );
-  caller.send(
-    JSON.stringify({ type: "request", sessionToken: a.token, request }),
-  );
-  assert.deepEqual(JSON.parse(await response), {
-    type: "response",
-    requestId: request.requestId,
-    operationId: request.operationId,
-    targetDeviceId: b.deviceId,
-    result,
-  });
-  caller.close();
-  agent.close();
-});
+    });
+    agent.send(
+      JSON.stringify({
+        type: "authenticate",
+        sessionToken: b.token,
+        capabilities: ["command"],
+        policy: { mode: "all-approve", version: 1 },
+      }),
+    );
+    const authenticated = JSON.parse(await ready) as {
+      type: string;
+      expiresAt: number;
+    };
+    assert.equal(authenticated.type, "ready");
+    assert.equal(authenticated.expiresAt > Date.now(), true);
+    const directory = await call("/directory", a.token);
+    const devices = (await directory.json()) as {
+      devices: { deviceId: string; online: boolean | null }[];
+    };
+    assert.deepEqual(
+      devices.devices.map((d) => d.deviceId).sort(),
+      [a.deviceId, b.deviceId].sort(),
+    );
+    assert.equal(
+      devices.devices.find((d) => d.deviceId === b.deviceId)?.online,
+      true,
+    );
+    const callerResponse = await mf.dispatchFetch(
+      `${origin}/api/devices/v1${path}/request`,
+      { headers: { Upgrade: "websocket" } },
+    );
+    assert.equal(callerResponse.status, 101);
+    const caller = callerResponse.webSocket;
+    assert(caller);
+    caller.accept();
+    const request = {
+      requestId: randomUUID(),
+      operationId: randomUUID(),
+      targetDeviceId: b.deviceId,
+      action: "get",
+    };
+    const result = { status: "unknown", error: "operation_not_found" };
+    const response = new Promise<string>((resolve) => {
+      caller.addEventListener(
+        "message",
+        (event) => resolve(String(event.data)),
+        {
+          once: true,
+        },
+      );
+    });
+    agent.addEventListener(
+      "message",
+      (event) => {
+        const frame = JSON.parse(String(event.data)) as {
+          type: string;
+          sourceDeviceId: string;
+          request: typeof request;
+        };
+        assert.equal(frame.type, "operation");
+        assert.equal(frame.sourceDeviceId, a.deviceId);
+        assert.notEqual(frame.request.requestId, request.requestId);
+        agent.send(
+          JSON.stringify({
+            type: "result",
+            requestId: frame.request.requestId,
+            operationId: request.operationId,
+            targetDeviceId: b.deviceId,
+            result,
+          }),
+        );
+      },
+      { once: true },
+    );
+    caller.send(
+      JSON.stringify({ type: "request", sessionToken: a.token, request }),
+    );
+    assert.deepEqual(JSON.parse(await response), {
+      type: "response",
+      requestId: request.requestId,
+      operationId: request.operationId,
+      targetDeviceId: b.deviceId,
+      result,
+    });
+    caller.close();
+    agent.close();
+  },
+);

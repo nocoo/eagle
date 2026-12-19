@@ -454,8 +454,7 @@ export async function collect(config: AgentConfig): Promise<Report> {
                   "SELECT title, rollout_path FROM threads WHERE id = ?",
                 )
                 .get(sessionId) as
-                | { title: string; rollout_path: string }
-                | undefined;
+                { title: string; rollout_path: string } | undefined;
               let currentContext: ReturnType<typeof transcriptContext>;
               if (thread) {
                 const transcript = await tail(thread.rollout_path);

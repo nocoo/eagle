@@ -295,9 +295,8 @@ test("first install refuses another build's existing candidate service", () => {
 });
 
 test("candidate service discovery uses only complete labels in the GUI service table", async () => {
-  const { candidateServiceLabels } = await import(
-    "../apps/macos/Scripts/install-device-app.ts"
-  );
+  const { candidateServiceLabels } =
+    await import("../apps/macos/Scripts/install-device-app.ts");
   assert.deepEqual(
     candidateServiceLabels(`gui/501 = {
     services = {

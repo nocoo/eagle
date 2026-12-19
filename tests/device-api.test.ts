@@ -1126,9 +1126,8 @@ test("registration challenge binds configured service and directory preserves un
 test("real outbound WebSockets execute bidirectionally with original-ID dedup and live revocation", async () => {
   const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
   const { DeviceRuntime } = await import("../packages/agent/device-runtime.ts");
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const [a, b] = await Promise.all([identity("ws-a"), identity("ws-b")]);
   await pair(a.token, await code(b.token));
   const stateA = join(root, "agent-a");
@@ -1246,9 +1245,8 @@ test("real outbound WebSockets execute bidirectionally with original-ID dedup an
       operationId: randomUUID(),
     };
     assert.equal((await cloudA.execute(asking)).status, "denied");
-    const { approvalPayload } = await import(
-      "../packages/contracts/src/devices.ts"
-    );
+    const { approvalPayload } =
+      await import("../packages/contracts/src/devices.ts");
     const envelope = {
       operationId: asking.operationId,
       sourceDeviceId: a.deviceId,
@@ -1366,29 +1364,174 @@ test("real outbound WebSockets execute bidirectionally with original-ID dedup an
 });
 
 for (const mode of ["shutdown", "closing"] as const) {
-  test(`a ${mode} target connection cannot start a gated remote operation`, {
+  test(
+    `a ${mode} target connection cannot start a gated remote operation`,
+    {
+      timeout: 60000,
+    },
+    async () => {
+      const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
+      const { DeviceRuntime } =
+        await import("../packages/agent/device-runtime.ts");
+      const { canonicalDeviceJSON, deviceDigest } =
+        await import("../packages/contracts/src/devices.ts");
+      const [a, b] = await Promise.all([
+        identity("retire-a"),
+        identity("retire-b"),
+      ]);
+      await pair(a.token, await code(b.token));
+      const stateA = join(root, `retire-a-${randomUUID()}`);
+      const stateB = join(root, `retire-b-${randomUUID()}`);
+      mkdirSync(stateA, { mode: 0o700 });
+      mkdirSync(stateB, { mode: 0o700 });
+      const deviceA = {
+        deviceId: a.deviceId,
+        publicKey: a.publicKey,
+        name: "retire-a",
+        platform: "darwin",
+        arch: "arm64",
+        groupId: null,
+        membershipEpoch: 0,
+        credentialVersion: 1,
+      };
+      const deviceB = {
+        ...deviceA,
+        deviceId: b.deviceId,
+        publicKey: b.publicKey,
+        name: "retire-b",
+      };
+      const runtimeA = new DeviceRuntime(
+        deviceA,
+        join(stateA, "journal.sqlite"),
+      );
+      const runtimeB = new DeviceRuntime(
+        deviceB,
+        join(stateB, "journal.sqlite"),
+      );
+      runtimeA.setPolicy("all-approve");
+      runtimeB.setPolicy("all-approve");
+      let enter: () => void;
+      let release: (() => void) | undefined;
+      let finish: () => void;
+      const entered = new Promise<void>((resolve) => {
+        enter = resolve;
+      });
+      const blocked = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const finished = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const handle = runtimeB.handle.bind(runtimeB);
+      runtimeB.handle = async (...args) => {
+        enter();
+        await blocked;
+        try {
+          return await handle(...args);
+        } finally {
+          finish();
+        }
+      };
+      const origin = (await mf.ready).origin;
+      const cloudA = new DeviceCloud(
+        origin,
+        deviceA,
+        runtimeA,
+        async (payload) =>
+          sign(null, Buffer.from(payload), a.keys.privateKey).toString(
+            "base64url",
+          ),
+      );
+      const cloudB = new DeviceCloud(
+        origin,
+        deviceB,
+        runtimeB,
+        async (payload) =>
+          sign(null, Buffer.from(payload), b.keys.privateKey).toString(
+            "base64url",
+          ),
+      );
+      try {
+        await Promise.all([cloudA.start(), cloudB.start()]);
+        const path = join(stateB, "must-not-exist");
+        const operation = {
+          kind: "file.write" as const,
+          path,
+          content: "forbidden",
+        };
+        const pending = cloudA.execute({
+          requestId: randomUUID(),
+          operationId: randomUUID(),
+          targetDeviceId: b.deviceId,
+          action: "run",
+          operation,
+          digest: await deviceDigest(canonicalDeviceJSON(operation)),
+        });
+        const reached = await Promise.race([
+          entered.then(() => true),
+          pending.then(() => false),
+        ]);
+        assert.equal(reached, true, "the target must receive the operation");
+        if (mode === "shutdown") {
+          await cloudB.close();
+          release?.();
+          await finished;
+        } else {
+          const socket = (cloudB as unknown as { agent: NativeWebSocket })
+            .agent;
+          const sender = (
+            socket as unknown as {
+              _sender: { close: (...args: unknown[]) => void };
+            }
+          )._sender;
+          const close = sender.close;
+          sender.close = () => {};
+          socket.close(1000, "test_retirement");
+          assert.equal(socket.readyState, NativeWebSocket.CLOSING);
+          release?.();
+          await finished;
+          assert.equal(socket.readyState, NativeWebSocket.CLOSING);
+          sender.close = close;
+          socket.terminate();
+        }
+        const answer = await pending;
+        assert.equal(answer.status, "unknown");
+        assert.equal(existsSync(path), false);
+      } finally {
+        release?.();
+        await Promise.all([cloudA.close(), cloudB.close()]);
+        await Promise.all([runtimeA.close(), runtimeB.close()]);
+        rmSync(stateA, { recursive: true, force: true });
+        rmSync(stateB, { recursive: true, force: true });
+      }
+    },
+  );
+}
+
+test(
+  "revocation after a target side effect returns unknown without exposing output",
+  {
     timeout: 60000,
-  }, async () => {
+  },
+  async () => {
     const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
-    const { DeviceRuntime } = await import(
-      "../packages/agent/device-runtime.ts"
-    );
-    const { canonicalDeviceJSON, deviceDigest } = await import(
-      "../packages/contracts/src/devices.ts"
-    );
+    const { DeviceRuntime } =
+      await import("../packages/agent/device-runtime.ts");
+    const { canonicalDeviceJSON, deviceDigest } =
+      await import("../packages/contracts/src/devices.ts");
     const [a, b] = await Promise.all([
-      identity("retire-a"),
-      identity("retire-b"),
+      identity("result-a"),
+      identity("result-b"),
     ]);
     await pair(a.token, await code(b.token));
-    const stateA = join(root, `retire-a-${randomUUID()}`);
-    const stateB = join(root, `retire-b-${randomUUID()}`);
+    const stateA = join(root, `result-a-${randomUUID()}`);
+    const stateB = join(root, `result-b-${randomUUID()}`);
     mkdirSync(stateA, { mode: 0o700 });
     mkdirSync(stateB, { mode: 0o700 });
     const deviceA = {
       deviceId: a.deviceId,
       publicKey: a.publicKey,
-      name: "retire-a",
+      name: "result-a",
       platform: "darwin",
       arch: "arm64",
       groupId: null,
@@ -1399,7 +1542,7 @@ for (const mode of ["shutdown", "closing"] as const) {
       ...deviceA,
       deviceId: b.deviceId,
       publicKey: b.publicKey,
-      name: "retire-b",
+      name: "result-b",
     };
     const runtimeA = new DeviceRuntime(deviceA, join(stateA, "journal.sqlite"));
     const runtimeB = new DeviceRuntime(deviceB, join(stateB, "journal.sqlite"));
@@ -1407,25 +1550,18 @@ for (const mode of ["shutdown", "closing"] as const) {
     runtimeB.setPolicy("all-approve");
     let enter: () => void;
     let release: (() => void) | undefined;
-    let finish: () => void;
     const entered = new Promise<void>((resolve) => {
       enter = resolve;
     });
     const blocked = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const finished = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
     const handle = runtimeB.handle.bind(runtimeB);
     runtimeB.handle = async (...args) => {
+      const result = await handle(...args);
       enter();
       await blocked;
-      try {
-        return await handle(...args);
-      } finally {
-        finish();
-      }
+      return result;
     };
     const origin = (await mf.ready).origin;
     const cloudA = new DeviceCloud(origin, deviceA, runtimeA, async (payload) =>
@@ -1436,11 +1572,10 @@ for (const mode of ["shutdown", "closing"] as const) {
     );
     try {
       await Promise.all([cloudA.start(), cloudB.start()]);
-      const path = join(stateB, "must-not-exist");
+      const path = join(stateB, "side-effect");
       const operation = {
-        kind: "file.write" as const,
-        path,
-        content: "forbidden",
+        kind: "command" as const,
+        command: `printf x >> '${path}'; printf private-output`,
       };
       const pending = cloudA.execute({
         requestId: randomUUID(),
@@ -1454,31 +1589,19 @@ for (const mode of ["shutdown", "closing"] as const) {
         entered.then(() => true),
         pending.then(() => false),
       ]);
-      assert.equal(reached, true, "the target must receive the operation");
-      if (mode === "shutdown") {
-        await cloudB.close();
-        release?.();
-        await finished;
-      } else {
-        const socket = (cloudB as unknown as { agent: NativeWebSocket }).agent;
-        const sender = (
-          socket as unknown as {
-            _sender: { close: (...args: unknown[]) => void };
-          }
-        )._sender;
-        const close = sender.close;
-        sender.close = () => {};
-        socket.close(1000, "test_retirement");
-        assert.equal(socket.readyState, NativeWebSocket.CLOSING);
-        release?.();
-        await finished;
-        assert.equal(socket.readyState, NativeWebSocket.CLOSING);
-        sender.close = close;
-        socket.terminate();
-      }
-      const answer = await pending;
-      assert.equal(answer.status, "unknown");
-      assert.equal(existsSync(path), false);
+      assert.equal(reached, true, "the target must complete before revocation");
+      assert.equal(readFileSync(path, "utf8"), "x");
+      assert.equal(
+        (await call("/members/remove", b.token, { deviceId: a.deviceId }))
+          .status,
+        200,
+      );
+      release?.();
+      const result = await pending;
+      assert.equal(result.status, "unknown");
+      assert.equal(result.error, "membership_changed_query_original_id");
+      assert.equal(result.output, undefined);
+      assert.equal(readFileSync(path, "utf8"), "x");
     } finally {
       release?.();
       await Promise.all([cloudA.close(), cloudB.close()]);
@@ -1486,232 +1609,137 @@ for (const mode of ["shutdown", "closing"] as const) {
       rmSync(stateA, { recursive: true, force: true });
       rmSync(stateB, { recursive: true, force: true });
     }
-  });
-}
+  },
+);
 
-test("revocation after a target side effect returns unknown without exposing output", {
-  timeout: 60000,
-}, async () => {
-  const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
-  const { DeviceRuntime } = await import("../packages/agent/device-runtime.ts");
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
-  const [a, b] = await Promise.all([
-    identity("result-a"),
-    identity("result-b"),
-  ]);
-  await pair(a.token, await code(b.token));
-  const stateA = join(root, `result-a-${randomUUID()}`);
-  const stateB = join(root, `result-b-${randomUUID()}`);
-  mkdirSync(stateA, { mode: 0o700 });
-  mkdirSync(stateB, { mode: 0o700 });
-  const deviceA = {
-    deviceId: a.deviceId,
-    publicKey: a.publicKey,
-    name: "result-a",
-    platform: "darwin",
-    arch: "arm64",
-    groupId: null,
-    membershipEpoch: 0,
-    credentialVersion: 1,
-  };
-  const deviceB = {
-    ...deviceA,
-    deviceId: b.deviceId,
-    publicKey: b.publicKey,
-    name: "result-b",
-  };
-  const runtimeA = new DeviceRuntime(deviceA, join(stateA, "journal.sqlite"));
-  const runtimeB = new DeviceRuntime(deviceB, join(stateB, "journal.sqlite"));
-  runtimeA.setPolicy("all-approve");
-  runtimeB.setPolicy("all-approve");
-  let enter: () => void;
-  let release: (() => void) | undefined;
-  const entered = new Promise<void>((resolve) => {
-    enter = resolve;
-  });
-  const blocked = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const handle = runtimeB.handle.bind(runtimeB);
-  runtimeB.handle = async (...args) => {
-    const result = await handle(...args);
-    enter();
-    await blocked;
-    return result;
-  };
-  const origin = (await mf.ready).origin;
-  const cloudA = new DeviceCloud(origin, deviceA, runtimeA, async (payload) =>
-    sign(null, Buffer.from(payload), a.keys.privateKey).toString("base64url"),
-  );
-  const cloudB = new DeviceCloud(origin, deviceB, runtimeB, async (payload) =>
-    sign(null, Buffer.from(payload), b.keys.privateKey).toString("base64url"),
-  );
-  try {
-    await Promise.all([cloudA.start(), cloudB.start()]);
-    const path = join(stateB, "side-effect");
-    const operation = {
-      kind: "command" as const,
-      command: `printf x >> '${path}'; printf private-output`,
-    };
-    const pending = cloudA.execute({
-      requestId: randomUUID(),
-      operationId: randomUUID(),
-      targetDeviceId: b.deviceId,
-      action: "run",
-      operation,
-      digest: await deviceDigest(canonicalDeviceJSON(operation)),
-    });
-    const reached = await Promise.race([
-      entered.then(() => true),
-      pending.then(() => false),
+test(
+  "a target rejoining during result authorization cannot expose the old result",
+  {
+    timeout: 60000,
+  },
+  async () => {
+    const { canonicalDeviceJSON, deviceDigest } =
+      await import("../packages/contracts/src/devices.ts");
+    const [a, b] = await Promise.all([
+      identity("result-rejoin-a"),
+      identity("result-rejoin-b"),
     ]);
-    assert.equal(reached, true, "the target must complete before revocation");
-    assert.equal(readFileSync(path, "utf8"), "x");
-    assert.equal(
-      (await call("/members/remove", b.token, { deviceId: a.deviceId })).status,
-      200,
+    await pair(a.token, await code(b.token));
+    const agent = await rawSocket(b.deviceId, "agent");
+    let caller: NativeWebSocket | undefined;
+    let response:
+      | Promise<{ result: { status: string; error?: string; output?: string } }>
+      | undefined;
+    const storage = await mf.unsafeGetDurableObjectStorage(
+      "eagle",
+      "DeviceRegistry",
+      { name: "registry" },
     );
-    release?.();
-    const result = await pending;
-    assert.equal(result.status, "unknown");
-    assert.equal(result.error, "membership_changed_query_original_id");
-    assert.equal(result.output, undefined);
-    assert.equal(readFileSync(path, "utf8"), "x");
-  } finally {
-    release?.();
-    await Promise.all([cloudA.close(), cloudB.close()]);
-    await Promise.all([runtimeA.close(), runtimeB.close()]);
-    rmSync(stateA, { recursive: true, force: true });
-    rmSync(stateB, { recursive: true, force: true });
-  }
-});
-
-test("a target rejoining during result authorization cannot expose the old result", {
-  timeout: 60000,
-}, async () => {
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
-  const [a, b] = await Promise.all([
-    identity("result-rejoin-a"),
-    identity("result-rejoin-b"),
-  ]);
-  await pair(a.token, await code(b.token));
-  const agent = await rawSocket(b.deviceId, "agent");
-  let caller: NativeWebSocket | undefined;
-  let response:
-    | Promise<{ result: { status: string; error?: string; output?: string } }>
-    | undefined;
-  const storage = await mf.unsafeGetDurableObjectStorage(
-    "eagle",
-    "DeviceRegistry",
-    { name: "registry" },
-  );
-  const marker = join(root, `result-rejoin-${randomUUID()}`);
-  try {
-    const ready = frame<{ type: string }>(agent);
-    agent.send(JSON.stringify(authentication(b.token)));
-    assert.equal((await ready).type, "ready");
-    caller = await rawSocket(b.deviceId, "request");
-    const operation = { kind: "command" as const, command: "fixture" };
-    const request = {
-      requestId: randomUUID(),
-      operationId: randomUUID(),
-      targetDeviceId: b.deviceId,
-      action: "run" as const,
-      operation,
-      digest: await deviceDigest(canonicalDeviceJSON(operation)),
-    };
-    const forwarded = frame<{ request: OperationRequest }>(agent);
-    response = frame<{
-      result: { status: string; error?: string; output?: string };
-    }>(caller);
-    caller.send(
-      JSON.stringify({ type: "request", sessionToken: a.token, request }),
-    );
-    const accepted = await forwarded;
-    writeFileSync(marker, "one side effect");
-    await storage.exec(
-      "CREATE TABLE test_operation_confirmation(sourceId TEXT PRIMARY KEY,targetId TEXT,started INTEGER DEFAULT 0,released INTEGER DEFAULT 0)",
-    );
-    await storage.exec(
-      "INSERT INTO test_operation_confirmation(sourceId,targetId) VALUES(?,?)",
-      a.deviceId,
-      b.deviceId,
-    );
-    agent.send(
-      JSON.stringify({
-        type: "result",
-        requestId: accepted.request.requestId,
-        operationId: request.operationId,
+    const marker = join(root, `result-rejoin-${randomUUID()}`);
+    try {
+      const ready = frame<{ type: string }>(agent);
+      agent.send(JSON.stringify(authentication(b.token)));
+      assert.equal((await ready).type, "ready");
+      caller = await rawSocket(b.deviceId, "request");
+      const operation = { kind: "command" as const, command: "fixture" };
+      const request = {
+        requestId: randomUUID(),
+        operationId: randomUUID(),
         targetDeviceId: b.deviceId,
-        result: { status: "completed", output: "fixture-private" },
-      }),
-    );
-    const deadline = Date.now() + 2000;
-    let started = false;
-    while (Date.now() < deadline) {
-      const rows = await storage.exec(
-        "SELECT started FROM test_operation_confirmation WHERE sourceId=?",
-        a.deviceId,
+        action: "run" as const,
+        operation,
+        digest: await deviceDigest(canonicalDeviceJSON(operation)),
+      };
+      const forwarded = frame<{ request: OperationRequest }>(agent);
+      response = frame<{
+        result: { status: string; error?: string; output?: string };
+      }>(caller);
+      caller.send(
+        JSON.stringify({ type: "request", sessionToken: a.token, request }),
       );
-      if (rows[0]?.started === 1) {
-        started = true;
-        break;
+      const accepted = await forwarded;
+      writeFileSync(marker, "one side effect");
+      await storage.exec(
+        "CREATE TABLE test_operation_confirmation(sourceId TEXT PRIMARY KEY,targetId TEXT,started INTEGER DEFAULT 0,released INTEGER DEFAULT 0)",
+      );
+      await storage.exec(
+        "INSERT INTO test_operation_confirmation(sourceId,targetId) VALUES(?,?)",
+        a.deviceId,
+        b.deviceId,
+      );
+      agent.send(
+        JSON.stringify({
+          type: "result",
+          requestId: accepted.request.requestId,
+          operationId: request.operationId,
+          targetDeviceId: b.deviceId,
+          result: { status: "completed", output: "fixture-private" },
+        }),
+      );
+      const deadline = Date.now() + 2000;
+      let started = false;
+      while (Date.now() < deadline) {
+        const rows = await storage.exec(
+          "SELECT started FROM test_operation_confirmation WHERE sourceId=?",
+          a.deviceId,
+        );
+        if (rows[0]?.started === 1) {
+          started = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.equal(started, true, "result authorization must reach the gate");
-    assert.equal(
-      (await call("/members/remove", a.token, { deviceId: b.deviceId })).status,
-      200,
-    );
-    const challenge = await call("/register/challenge", undefined, {
-      deviceId: b.deviceId,
-      publicKey: b.publicKey,
-      name: "result-rejoin-b",
-      platform: "darwin",
-      arch: "arm64",
-    });
-    assert.equal(challenge.status, 200);
-    const refreshed = await call("/register/complete", undefined, {
-      challengeId: challenge.body.challengeId,
-      signature: sign(
-        null,
-        Buffer.from(challenge.body.payload),
-        b.keys.privateKey,
-      ).toString("base64url"),
-    });
-    assert.equal(refreshed.status, 200);
-    assert.equal(
-      (await pair(refreshed.body.sessionToken, await code(a.token))).status,
-      200,
-    );
-    await storage.exec(
-      "UPDATE test_operation_confirmation SET released=1 WHERE sourceId=?",
-      a.deviceId,
-    );
-    const result = await response;
-    assert.equal(result.result.status, "unknown");
-    assert.equal(result.result.error, "membership_changed_query_original_id");
-    assert.equal(result.result.output, undefined);
-    assert.equal(readFileSync(marker, "utf8"), "one side effect");
-  } finally {
-    await storage
-      .exec(
+      assert.equal(started, true, "result authorization must reach the gate");
+      assert.equal(
+        (await call("/members/remove", a.token, { deviceId: b.deviceId }))
+          .status,
+        200,
+      );
+      const challenge = await call("/register/challenge", undefined, {
+        deviceId: b.deviceId,
+        publicKey: b.publicKey,
+        name: "result-rejoin-b",
+        platform: "darwin",
+        arch: "arm64",
+      });
+      assert.equal(challenge.status, 200);
+      const refreshed = await call("/register/complete", undefined, {
+        challengeId: challenge.body.challengeId,
+        signature: sign(
+          null,
+          Buffer.from(challenge.body.payload),
+          b.keys.privateKey,
+        ).toString("base64url"),
+      });
+      assert.equal(refreshed.status, 200);
+      assert.equal(
+        (await pair(refreshed.body.sessionToken, await code(a.token))).status,
+        200,
+      );
+      await storage.exec(
         "UPDATE test_operation_confirmation SET released=1 WHERE sourceId=?",
         a.deviceId,
-      )
-      .catch(() => undefined);
-    await response?.catch(() => undefined);
-    await storage.exec("DROP TABLE IF EXISTS test_operation_confirmation");
-    caller?.terminate();
-    agent.terminate();
-    rmSync(marker, { force: true });
-  }
-});
+      );
+      const result = await response;
+      assert.equal(result.result.status, "unknown");
+      assert.equal(result.result.error, "membership_changed_query_original_id");
+      assert.equal(result.result.output, undefined);
+      assert.equal(readFileSync(marker, "utf8"), "one side effect");
+    } finally {
+      await storage
+        .exec(
+          "UPDATE test_operation_confirmation SET released=1 WHERE sourceId=?",
+          a.deviceId,
+        )
+        .catch(() => undefined);
+      await response?.catch(() => undefined);
+      await storage.exec("DROP TABLE IF EXISTS test_operation_confirmation");
+      caller?.terminate();
+      agent.terminate();
+      rmSync(marker, { force: true });
+    }
+  },
+);
 
 test("slow management body cannot outlive session revocation or expiry", async () => {
   for (const expire of [false, true]) {
@@ -2000,9 +2028,8 @@ test("a removed original redeemer can recover history after key proof without re
 test("relay rechecks Registry at forwarding after a membership change during authorization", async () => {
   const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
   const { DeviceRuntime } = await import("../packages/agent/device-runtime.ts");
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const [a, b] = await Promise.all([
     identity("relay-race-a"),
     identity("relay-race-b"),
@@ -2111,9 +2138,8 @@ test("failed redemption attempts persist their rate budget without changing memb
 });
 
 test("target expiry during final authorization does not invalidate the source session", async () => {
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const storage = await mf.unsafeGetDurableObjectStorage(
     "eagle",
     "DeviceRegistry",
@@ -2228,9 +2254,8 @@ test("target expiry during final authorization does not invalidate the source se
 });
 
 test("reference authorization failure does not invalidate either valid credential", async () => {
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const [a, b] = await Promise.all([
     identity("ref-failure-a"),
     identity("ref-failure-b"),
@@ -2301,9 +2326,8 @@ test("reference authorization failure does not invalidate either valid credentia
 });
 
 test("target session renews in place without interrupting an in-flight operation", async () => {
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const [a, b] = await Promise.all([identity("renew-a"), identity("renew-b")]);
   await pair(a.token, await code(b.token));
   const challenge = await call("/register/challenge", undefined, {
@@ -2348,8 +2372,7 @@ test("target session renews in place without interrupting an in-flight operation
   let caller: NativeWebSocket | undefined;
   let secondCaller: NativeWebSocket | undefined;
   let response:
-    | Promise<{ result: { status: string; output?: string } }>
-    | undefined;
+    Promise<{ result: { status: string; output?: string } }> | undefined;
   let secondResponse: Promise<{ result: { status: string } }> | undefined;
   try {
     const ready = frame<{ type: string; expiresAt: number }>(agent);
@@ -2479,176 +2502,183 @@ test("target session renews in place without interrupting an in-flight operation
   }
 });
 
-test("real device clients renew against the Worker during an in-flight operation", {
-  timeout: 15000,
-}, async () => {
-  const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
-  const { DeviceRuntime } = await import("../packages/agent/device-runtime.ts");
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
-  const [a, b] = await Promise.all([
-    identity("renew-real-a"),
-    identity("renew-real-b"),
-  ]);
-  await pair(a.token, await code(b.token));
-  const stateA = join(root, `renew-real-a-${randomUUID()}`);
-  const stateB = join(root, `renew-real-b-${randomUUID()}`);
-  mkdirSync(stateA, { mode: 0o700 });
-  mkdirSync(stateB, { mode: 0o700 });
-  const deviceA = {
-    deviceId: a.deviceId,
-    publicKey: a.publicKey,
-    name: "renew-real-a",
-    platform: "darwin",
-    arch: "arm64",
-    groupId: null,
-    membershipEpoch: 0,
-    credentialVersion: 1,
-  };
-  const deviceB = {
-    ...deviceA,
-    deviceId: b.deviceId,
-    publicKey: b.publicKey,
-    name: "renew-real-b",
-  };
-  const runtimeA = new DeviceRuntime(deviceA, join(stateA, "journal.sqlite"));
-  const runtimeB = new DeviceRuntime(deviceB, join(stateB, "journal.sqlite"));
-  runtimeA.setPolicy("all-approve");
-  runtimeB.setPolicy("all-approve");
-  let entered!: () => void;
-  let release!: () => void;
-  let executions = 0;
-  const started = new Promise<void>((resolve) => {
-    entered = resolve;
-  });
-  const hold = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const original = runtimeB.handle.bind(runtimeB);
-  runtimeB.handle = async (...args) => {
-    executions++;
-    const result = await original(...args);
-    entered();
-    await hold;
-    return result;
-  };
-  const origin = (await mf.ready).origin;
-  const cloudA = new DeviceCloud(origin, deviceA, runtimeA, async (payload) =>
-    sign(null, Buffer.from(payload), a.keys.privateKey).toString("base64url"),
-  );
-  const cloudB = new DeviceCloud(origin, deviceB, runtimeB, async (payload) =>
-    sign(null, Buffer.from(payload), b.keys.privateKey).toString("base64url"),
-  );
-  const registry = await mf.unsafeGetDurableObjectStorage(
-    "eagle",
-    "DeviceRegistry",
-    { name: "registry" },
-  );
-  const execution = await mf.unsafeGetDurableObjectStorage(
-    "eagle",
-    "DeviceExecution",
-    { name: b.deviceId },
-  );
-  let pending: Promise<{ status: string }> | undefined;
-  let failure: unknown;
-  try {
-    await registry.exec(
-      "CREATE TABLE test_session_ttl(deviceId TEXT PRIMARY KEY,issued INTEGER NOT NULL DEFAULT 0,firstExpiry INTEGER)",
-    );
-    await registry.exec(
-      "INSERT INTO test_session_ttl(deviceId) VALUES(?)",
-      b.deviceId,
-    );
-    await execution.exec("CREATE TABLE test_target_events(type TEXT)");
-    await cloudB.start();
-    const operation = {
-      kind: "file.write" as const,
-      path: join(stateB, "proof"),
-      content: "once",
-    };
-    pending = cloudA.execute({
-      requestId: randomUUID(),
-      operationId: randomUUID(),
-      targetDeviceId: b.deviceId,
-      action: "run",
-      operation,
-      digest: await deviceDigest(canonicalDeviceJSON(operation)),
-    });
-    await Promise.race([
-      started,
-      pending.then(() => {
-        throw new Error("operation ended before target admission");
-      }),
+test(
+  "real device clients renew against the Worker during an in-flight operation",
+  {
+    timeout: 15000,
+  },
+  async () => {
+    const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
+    const { DeviceRuntime } =
+      await import("../packages/agent/device-runtime.ts");
+    const { canonicalDeviceJSON, deviceDigest } =
+      await import("../packages/contracts/src/devices.ts");
+    const [a, b] = await Promise.all([
+      identity("renew-real-a"),
+      identity("renew-real-b"),
     ]);
-    assert.equal(readFileSync(operation.path, "utf8"), "once");
-    const deadline = Date.now() + 5000;
-    let acknowledged = false;
-    while (Date.now() < deadline) {
-      const events = await execution.exec(
-        "SELECT count(*) n FROM test_target_events WHERE type='session.renewed'",
-      );
-      if (Number(events[0]?.n) === 1) {
-        acknowledged = true;
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    assert.equal(acknowledged, true, "the real Agent must renew before expiry");
-    const observations = await execution.exec(
-      "SELECT count(*) n FROM test_target_events WHERE type='ready'",
+    await pair(a.token, await code(b.token));
+    const stateA = join(root, `renew-real-a-${randomUUID()}`);
+    const stateB = join(root, `renew-real-b-${randomUUID()}`);
+    mkdirSync(stateA, { mode: 0o700 });
+    mkdirSync(stateB, { mode: 0o700 });
+    const deviceA = {
+      deviceId: a.deviceId,
+      publicKey: a.publicKey,
+      name: "renew-real-a",
+      platform: "darwin",
+      arch: "arm64",
+      groupId: null,
+      membershipEpoch: 0,
+      credentialVersion: 1,
+    };
+    const deviceB = {
+      ...deviceA,
+      deviceId: b.deviceId,
+      publicKey: b.publicKey,
+      name: "renew-real-b",
+    };
+    const runtimeA = new DeviceRuntime(deviceA, join(stateA, "journal.sqlite"));
+    const runtimeB = new DeviceRuntime(deviceB, join(stateB, "journal.sqlite"));
+    runtimeA.setPolicy("all-approve");
+    runtimeB.setPolicy("all-approve");
+    let entered!: () => void;
+    let release!: () => void;
+    let executions = 0;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = runtimeB.handle.bind(runtimeB);
+    runtimeB.handle = async (...args) => {
+      executions++;
+      const result = await original(...args);
+      entered();
+      await hold;
+      return result;
+    };
+    const origin = (await mf.ready).origin;
+    const cloudA = new DeviceCloud(origin, deviceA, runtimeA, async (payload) =>
+      sign(null, Buffer.from(payload), a.keys.privateKey).toString("base64url"),
     );
-    assert.equal(
-      Number(observations[0]?.n),
-      1,
-      "renewal must keep the original socket",
+    const cloudB = new DeviceCloud(origin, deviceB, runtimeB, async (payload) =>
+      sign(null, Buffer.from(payload), b.keys.privateKey).toString("base64url"),
     );
-    const issued = await registry.exec(
-      "SELECT issued,firstExpiry FROM test_session_ttl WHERE deviceId=?",
-      b.deviceId,
+    const registry = await mf.unsafeGetDurableObjectStorage(
+      "eagle",
+      "DeviceRegistry",
+      { name: "registry" },
     );
-    assert.equal(Number(issued[0]?.issued), 2);
-    await registry.exec(
-      "UPDATE sessions SET expires=? WHERE deviceId=? AND expires=?",
-      Date.now() - 1,
-      b.deviceId,
-      Number(issued[0]?.firstExpiry),
+    const execution = await mf.unsafeGetDurableObjectStorage(
+      "eagle",
+      "DeviceExecution",
+      { name: b.deviceId },
     );
-    release();
-    assert.equal((await pending).status, "completed");
-    assert.equal(executions, 1);
-    assert.equal(readFileSync(operation.path, "utf8"), "once");
-  } catch (error) {
-    failure = error;
-  }
-  release();
-  const closed = await Promise.allSettled([cloudA.close(), cloudB.close()]);
-  await pending?.catch(() => undefined);
-  const cleaned = await Promise.allSettled([
-    runtimeA.close(),
-    runtimeB.close(),
-    registry.exec("DROP TABLE IF EXISTS test_session_ttl"),
-    execution.exec("DROP TABLE IF EXISTS test_target_events"),
-  ]);
-  const errors = [...closed, ...cleaned].flatMap((result) =>
-    result.status === "rejected" ? [result.reason] : [],
-  );
-  for (const path of [stateA, stateB]) {
+    let pending: Promise<{ status: string }> | undefined;
+    let failure: unknown;
     try {
-      rmSync(path, { recursive: true, force: true });
+      await registry.exec(
+        "CREATE TABLE test_session_ttl(deviceId TEXT PRIMARY KEY,issued INTEGER NOT NULL DEFAULT 0,firstExpiry INTEGER)",
+      );
+      await registry.exec(
+        "INSERT INTO test_session_ttl(deviceId) VALUES(?)",
+        b.deviceId,
+      );
+      await execution.exec("CREATE TABLE test_target_events(type TEXT)");
+      await cloudB.start();
+      const operation = {
+        kind: "file.write" as const,
+        path: join(stateB, "proof"),
+        content: "once",
+      };
+      pending = cloudA.execute({
+        requestId: randomUUID(),
+        operationId: randomUUID(),
+        targetDeviceId: b.deviceId,
+        action: "run",
+        operation,
+        digest: await deviceDigest(canonicalDeviceJSON(operation)),
+      });
+      await Promise.race([
+        started,
+        pending.then(() => {
+          throw new Error("operation ended before target admission");
+        }),
+      ]);
+      assert.equal(readFileSync(operation.path, "utf8"), "once");
+      const deadline = Date.now() + 5000;
+      let acknowledged = false;
+      while (Date.now() < deadline) {
+        const events = await execution.exec(
+          "SELECT count(*) n FROM test_target_events WHERE type='session.renewed'",
+        );
+        if (Number(events[0]?.n) === 1) {
+          acknowledged = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(
+        acknowledged,
+        true,
+        "the real Agent must renew before expiry",
+      );
+      const observations = await execution.exec(
+        "SELECT count(*) n FROM test_target_events WHERE type='ready'",
+      );
+      assert.equal(
+        Number(observations[0]?.n),
+        1,
+        "renewal must keep the original socket",
+      );
+      const issued = await registry.exec(
+        "SELECT issued,firstExpiry FROM test_session_ttl WHERE deviceId=?",
+        b.deviceId,
+      );
+      assert.equal(Number(issued[0]?.issued), 2);
+      await registry.exec(
+        "UPDATE sessions SET expires=? WHERE deviceId=? AND expires=?",
+        Date.now() - 1,
+        b.deviceId,
+        Number(issued[0]?.firstExpiry),
+      );
+      release();
+      assert.equal((await pending).status, "completed");
+      assert.equal(executions, 1);
+      assert.equal(readFileSync(operation.path, "utf8"), "once");
     } catch (error) {
-      errors.push(error);
+      failure = error;
     }
-  }
-  if (failure !== undefined) errors.unshift(failure);
-  if (errors.length)
-    throw new AggregateError(errors, "real device renewal test failed");
-});
+    release();
+    const closed = await Promise.allSettled([cloudA.close(), cloudB.close()]);
+    await pending?.catch(() => undefined);
+    const cleaned = await Promise.allSettled([
+      runtimeA.close(),
+      runtimeB.close(),
+      registry.exec("DROP TABLE IF EXISTS test_session_ttl"),
+      execution.exec("DROP TABLE IF EXISTS test_target_events"),
+    ]);
+    const errors = [...closed, ...cleaned].flatMap((result) =>
+      result.status === "rejected" ? [result.reason] : [],
+    );
+    for (const path of [stateA, stateB]) {
+      try {
+        rmSync(path, { recursive: true, force: true });
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (failure !== undefined) errors.unshift(failure);
+    if (errors.length)
+      throw new AggregateError(errors, "real device renewal test failed");
+  },
+);
 
 test("dispatch and policy authorization follow a concurrent target renewal", async () => {
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const storage = await mf.unsafeGetDurableObjectStorage(
     "eagle",
     "DeviceRegistry",
@@ -2877,8 +2907,7 @@ test("renewal cannot extend a session that expires during its proof check", asyn
   );
   const agent = await rawSocket(b.deviceId, "agent");
   let response:
-    | Promise<{ type: string; requestId: string; error: string }>
-    | undefined;
+    Promise<{ type: string; requestId: string; error: string }> | undefined;
   try {
     const ready = frame<{ type: string }>(agent);
     agent.send(JSON.stringify(authentication(b.token)));
@@ -3127,9 +3156,8 @@ test("relay correlation is generated per forwarding and cannot leak an old resul
   try {
     const requestId = randomUUID();
     const operationId = randomUUID();
-    const { deviceDigest, canonicalDeviceJSON } = await import(
-      "../packages/contracts/src/devices.ts"
-    );
+    const { deviceDigest, canonicalDeviceJSON } =
+      await import("../packages/contracts/src/devices.ts");
     const operation = {
       kind: "command" as const,
       command: "printf source-a-private-result",
@@ -3312,9 +3340,8 @@ test("directory revalidates the original session after awaited device observatio
 test("caller authentication closure refreshes the cached session without an HTTP probe", async () => {
   const { DeviceCloud } = await import("../packages/agent/device-cloud.ts");
   const { DeviceRuntime } = await import("../packages/agent/device-runtime.ts");
-  const { canonicalDeviceJSON, deviceDigest } = await import(
-    "../packages/contracts/src/devices.ts"
-  );
+  const { canonicalDeviceJSON, deviceDigest } =
+    await import("../packages/contracts/src/devices.ts");
   const identityA = await identity("caller-refresh");
   const device = {
     deviceId: identityA.deviceId,

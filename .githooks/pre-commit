@@ -12,6 +12,11 @@ command -v git >/dev/null 2>&1 || {
 staged=$(git diff --cached --name-only --diff-filter=ACM)
 [ -n "$staged" ] || exit 0
 
+if command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks staged scan"
+  gitleaks git --staged --no-banner --redact
+fi
+
 snapshot=
 repo=
 cleanup() {
@@ -57,7 +62,7 @@ if [ -f "$repo/package.json" ]; then
     echo "pre-commit: node_modules is required" >&2
     exit 1
   fi
-  for manifest in package.json package-lock.json; do
+  for manifest in package.json package-lock.json bun.lock; do
     if [ ! -f "$snapshot/$manifest" ] || ! cmp -s "$snapshot/$manifest" "$repo/$manifest"; then
       echo "pre-commit: staged $manifest must match the installed worktree copy" >&2
       exit 1

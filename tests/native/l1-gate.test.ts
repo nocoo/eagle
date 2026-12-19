@@ -52,10 +52,11 @@ async function fixture(
       "scripts/l1-index-gate.sh",
       "scripts/check-test-focus.sh",
       ".c8rc.json",
-      "biome.json",
+      "bunfig.toml",
       "tsconfig.json",
       "package.json",
       "package-lock.json",
+      "bun.lock",
     ]) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       copyFileSync(join(repository, file), join(root, file));
@@ -134,14 +135,13 @@ test("mean handles values and empty input", () => {
 `,
     );
     const format = spawnSync(
-      "npx",
+      "bun",
       [
-        "--no-install",
-        "biome",
-        "format",
-        "--write",
+        "fmt",
+        "--no-script",
         "tsconfig.json",
         ".c8rc.json",
+        "apps/web/package.json",
       ],
       { cwd: root, encoding: "utf8" },
     );
@@ -151,10 +151,11 @@ test("mean handles values and empty input", () => {
       ".githooks/pre-commit",
       "scripts",
       ".c8rc.json",
-      "biome.json",
+      "bunfig.toml",
       "tsconfig.json",
       "package.json",
       "package-lock.json",
+      "bun.lock",
       "apps/web/package.json",
       "packages/contracts/src/mean.ts",
       "tests/mean.test.ts",

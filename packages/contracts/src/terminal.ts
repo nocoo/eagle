@@ -81,7 +81,7 @@ export function parseTerminalScreen(value: string) {
   const runs: TerminalRun[] = [];
   const append = (text: string) => {
     const clean = text.replace(
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: Remove terminal control bytes, preserving tabs and line breaks.
+      // eslint-disable-next-line no-control-regex -- Remove terminal control bytes, preserving tabs and line breaks.
       /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g,
       "",
     );
@@ -93,7 +93,7 @@ export function parseTerminalScreen(value: string) {
   };
   // Unterminated OSC/DCS strings are discarded through the end, never rendered as links/HTML.
   const escapes =
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Recognize ANSI escapes in untrusted terminal text.
+    // eslint-disable-next-line no-control-regex -- Recognize ANSI escapes in untrusted terminal text.
     /\u001b(?:\][\s\S]*?(?:\u0007|\u001b\\|$)|[PX^_][\s\S]*?(?:\u001b\\|$)|\[[0-?]*[ -/]*[@-~]|[ -/]*[@-~]|$)/g;
   let offset = 0;
   for (const match of value.matchAll(escapes)) {

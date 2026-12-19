@@ -121,7 +121,9 @@ export class DeviceExecution extends DurableObject<DeviceServiceEnv> {
         unauthorized ? 1008 : 1000,
         unauthorized ? "unauthorized_caller" : "response",
       );
-    } catch {}
+    } catch {
+      // Socket may already be closed when reporting the terminal response.
+    }
   }
   private failPending(error: string): void {
     for (const pending of this.pending.values()) {
@@ -623,7 +625,9 @@ export class DeviceExecution extends DurableObject<DeviceServiceEnv> {
                 ? error.message
                 : "invalid_or_unauthorized_frame",
             );
-          } catch {}
+          } catch {
+            // Socket may already be closed after frame validation failed.
+          }
         })
         .finally(() => {
           queuedFrames--;

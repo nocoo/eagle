@@ -92,7 +92,7 @@ export function TerminalOutput({
     if (following.current) {
       toBottom();
       setUnread(false);
-    } else if (changed && frame) setUnread(true);
+    } else if (changed && latestFrame.current) setUnread(true);
   }, [content, selectedFrame, selected]);
   useLayoutEffect(() => {
     const el = screen.current;
@@ -125,7 +125,7 @@ export function TerminalOutput({
       <pre
         ref={screen}
         data-compact-footer={!!frame && display?.text !== frame.text}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: Output is a keyboard-scrollable region, not an input control.
+        // Output is a keyboard-scrollable region, not an input control.
         tabIndex={0}
         onWheel={(event) => {
           if (event.deltaY < 0) following.current = false;

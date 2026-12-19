@@ -5,7 +5,7 @@ Docs: [README](README.md) · [Deployment](docs/DEPLOYMENT.md) · [Agent](docs/AG
 
 ## Commands & Pitfalls
 
-- Official Node 24+ (no Homebrew dylibs) required for gates/hooks: `device-runtime` bundles `process.execPath`.
+- Official Node 24+ (no Homebrew dylibs) required for gates/hooks: `device-runtime` bundles `process.execPath`. Root `S1`/`S2` run Bun 1.5.0 (`bun run typecheck`, `bun run lint`, `bun run format`, `bun run check`); `L1` unit tests stay on `c8 node --test`.
 - Run `npm run dev` (`:7053`, `eagle.dev.hexly.ai`) for combined frontend + Worker via `cf dev`, or `npm run dev:api` (`:37053`) for standalone Worker API.
 - Secrets in ignored `apps/web/.dev.vars` (`0600`: `AGENT_SIGNING_KEY` >=32 chars, `LOCAL_DEV="true"`); restart `cf dev` on edit.
 - Isolated daemons (own locks): `npm --prefix apps/bots run check` (or `eval`), `npm --prefix apps/superagent run check`.
@@ -16,14 +16,14 @@ Docs: [README](README.md) · [Deployment](docs/DEPLOYMENT.md) · [Agent](docs/AG
 ## Invariants
 
 - Work on `main` (integrator writes; Herdr reviewers read-only); TDD, 15-min checkpoints on long runs (see Deployment).
-- Web UI: Vite, Biome, TS 7, `@nocoo/basalt`; never add a second component or color system.
+- Web UI: Vite, Bun 1.5 (`bunfig.toml`), TS 7, `@nocoo/basalt`; never add a second component or color system.
 - Tokens stay in secure config only (never payloads, URLs, source, browser storage, screenshots, CLI args); auth fails closed.
 - Preserve idempotency, order, session IDs, freshness, provenance; badges never certify completion; missing data stays unknown.
 - Bump only shipped surface: root, `packages/agent` (`dist`+`bin`), or `apps/macos/Support/Version.json`.
 - macOS builds are ad-hoc signed, un-notarized; follow [apps/macos/README.md](apps/macos/README.md), never `spctl --master-disable`.
 - `apps/macos` builds with CLT (no `@State`/`@Observable`/`#Preview`/XCTest; use `ObservableObject` + `LocalState`); tests need Xcode.
 - Enforce style via `npm run check:design` ([DESIGN.md](apps/macos/DESIGN.md)); end edits running `swift run "Eagle Dev"` in a right pane.
-- Bots/Superagent stay decoupled and outside root workspaces/`biome.json`; Swift deps flow one-way `macos` -> `bots-macos`.
+- Bots/Superagent stay decoupled and outside root workspaces/`bunfig.toml`; Swift deps flow one-way `macos` -> `bots-macos`.
 - Update Bots docs with code; [PROTOCOL](docs/bots/PROTOCOL.md) v1 is additive, `fixtures/bots-protocol/` normative, new features flagged.
 - Bots crossings log layer + `trace`; only innermost failure logs `error`, asserted by tests ([OBSERVABILITY](docs/bots/OBSERVABILITY.md)).
 - Drive Bots evals via `eagle-dev` (`~/.config/eagle-dev/token`) after trigger/tool edits; keep permission tests in `apps/bots/test`.
@@ -34,6 +34,7 @@ Docs: [README](README.md) · [Deployment](docs/DEPLOYMENT.md) · [Agent](docs/AG
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml), `quality / Z1: Gate` required on `main`).
 
 - `L2 Runtime`: `N/A` (Miniflare DO + Agent packing run in `L1`); `P1 Package` runs `cf deploy --prebuilt --dry-run`; `c8` >=80% on `packages/contracts/src/**`; Swift >=90%.
+- `S1`/`S2` use `base-ci` `bun-check`/`bun-lint-fmt` (`bunfig.toml` omits Biome CSS/HTML/Tailwind lint rules, `performance/noDelete`, and `security/noSecrets` — secrets stay on `gitleaks`). `S1` keeps `setup-js` (`npm`, `install-deps: false`) because `bun.lock` still resolves `@cloudflare/config@1.0.0` (circular `defineWorker` bug fixed in `package-lock.json`'s `1.2.0`). `typescript` + `package-lock.json` remain because `packages/agent` builds with `tsc` (`prepack`, Node 24+ `engines`) and `assemble-device-runtime.ts` / macOS CI depend on `package-lock.json` + `npm`. `L1: Unit` stays on `c8 node --test` because Miniflare (`api`/`device-api`/`device-worker`) hits `ECONNRESET`/404, `agent-network` relies on Node `NODE_USE_ENV_PROXY=0`, `device-runtime-package` needs Node's `npm-cli.js`, and Bun LCOV lacks `BRF/BRH`.
 - `L3 (macOS)` reuses `B1` `eagle-cli`; `L4` reuses `B1` `apps/web/.cloudflare/output`; `test:focus` is CI-only. Hooks (`.githooks/`) never bypassed.
 
 ## Skills

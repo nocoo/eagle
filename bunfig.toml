@@ -1,0 +1,49 @@
+[fmt]
+useTabs = false
+printWidth = 80
+singleQuote = false
+semi = true
+ignorePatterns = [
+  "**/*.md",
+  "**/*.toml",
+  "**/*.yml",
+  "**/*.yaml",
+  "bun.lock",
+  "package-lock.json",
+  ".github/workflows/**",
+  ".cloudflare/**",
+  "**/.cloudflare/**",
+  "apps/bots/**",
+  "apps/superagent/**",
+  "**/dist/**",
+  "**/.build/**",
+  "node_modules/**",
+  "test-results/**",
+  "playwright-report/**",
+  ".local/**",
+  "**/.local/**",
+  "coverage/**",
+  "fixtures/**",
+]
+
+[lint]
+maxWarnings = 0
+ignorePatterns = [
+  ".cloudflare/**",
+  "**/.cloudflare/**",
+  "apps/bots/**",
+  "apps/superagent/**",
+  "**/dist/**",
+  "**/.build/**",
+  "node_modules/**",
+  "test-results/**",
+  "playwright-report/**",
+  ".local/**",
+  "**/.local/**",
+  "coverage/**",
+  "fixtures/**",
+]
+
+[lint.rules]
+"bun:test/no-focused-tests" = "error"
+"bun:test/no-disabled-tests" = "error"

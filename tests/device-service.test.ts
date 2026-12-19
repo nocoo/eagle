@@ -36,8 +36,7 @@ test("private helper config boots offline local tools; Bot port cannot change po
   const messages: Record<string, unknown>[] = [];
   const waiters = new Map<string, (value: Record<string, unknown>) => void>();
   let approvalHandler:
-    | ((message: Record<string, unknown>) => Promise<void>)
-    | undefined;
+    ((message: Record<string, unknown>) => Promise<void>) | undefined;
   const approvalErrors: unknown[] = [];
   let stderr = "";
   child.stderr.on("data", (data) => (stderr += data.toString()));
