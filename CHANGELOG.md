@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.15.4 — 2026-12-20
+
+- Upgrade `@nocoo/basalt` to `^3.7.0`, remove the `[data-slot="sheet-close"]` CSS hide hack, add `count` to `SidebarPartition`, and migrate sidebar rows to structured `SidebarItem` with built-in status dots.
+- Install Bun in the CI design unit job.
+
 ## v0.15.3 — 2026-12-19
 
 - Migrate root linting, formatting, and typechecking from Biome to Bun 1.5.0 (`bunfig.toml`, `packageManager`, scripts, and hooks), removing `biome.json` and `@biomejs/biome`, and fix resulting lint and formatting issues across source and test files.

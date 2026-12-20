@@ -1,6 +1,6 @@
 {
   "name": "eagle",
-  "version": "0.15.3",
+  "version": "0.15.4",
   "config": {
     "publishedAgentVersion": "1.2.0",
     "publishedMacosVersion": "0.25.0",
