@@ -34,7 +34,7 @@ jobs:
       node-version: "26.15.1"
       install-policy: blocked
       deploy-cli: cf
-      cf-version: "1.0.0"
+      cf-version: "1.2.0"
       artifact-name: cf-output-${{ github.sha }}
       artifact-path: apps/web/.cloudflare/output
       deploy-script: node scripts/deploy.ts --prebuilt
