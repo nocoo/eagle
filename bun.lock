@@ -11,7 +11,7 @@
         "cf": "1.2.0",
         "miniflare": "5.20261216.0",
         "typescript": "7.0.2",
-        "ws": "8.23.1",
+        "ws": "8.23.4",
         "zod": "^4.6.7",
       },
     },
@@ -30,7 +30,7 @@
         "jose": "6.3.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "ws": "8.23.1",
+        "ws": "8.23.4",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -52,7 +52,7 @@
         "eagle-agent": "dist/agent/cli.js",
       },
       "dependencies": {
-        "ws": "8.23.1",
+        "ws": "8.23.4",
         "zod": "^4.6.7",
       },
     },
@@ -70,7 +70,7 @@
     "sharp": "^0.35.5",
     "source-map-js": "1.2.2",
     "undici": "^8.12.4",
-    "ws": "8.23.1",
+    "ws": "8.23.4",
   },
   "packages": {
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@1.0.2", "", {}, "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA=="],
@@ -623,7 +623,7 @@
 
     "wrap-ansi": ["wrap-ansi@9.0.2", "", { "dependencies": { "ansi-styles": "^6.2.1", "string-width": "^7.0.0", "strip-ansi": "^7.1.0" } }, "sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww=="],
 
-    "ws": ["ws@8.23.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA=="],
+    "ws": ["ws@8.23.4", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw=="],
 
     "y18n": ["y18n@5.0.8", "", {}, "sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA=="],
 
