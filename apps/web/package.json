@@ -11,7 +11,7 @@
     "deploy:check": "cf deploy --prebuilt --dry-run"
   },
   "dependencies": {
-    "@nocoo/basalt": "^3.6.3",
+    "@nocoo/basalt": "^3.7.0",
     "jose": "6.2.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

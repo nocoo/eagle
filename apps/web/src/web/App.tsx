@@ -12,7 +12,6 @@ import {
   SidebarDrawer,
   SidebarFooter,
   SidebarHeader,
-  SidebarIconItem,
   SidebarItem,
   SidebarNav,
   SidebarPartition,
@@ -397,9 +396,7 @@ function AppSidebar({
   navigate: (next: "overview" | "connect", id?: string) => void;
   onDismiss?: () => void;
 }) {
-  const { collapsed, peeking } = useSidebar();
-  const compact = collapsed && !peeking;
-  const NavItem = compact ? SidebarIconItem : SidebarItem;
+  const { railCollapsed } = useSidebar();
   return (
     <Sidebar id="eagle-navigation" aria-label="侧栏" resizable={!onDismiss}>
       <SidebarHeader>
@@ -432,11 +429,9 @@ function AppSidebar({
       <SidebarNav aria-label="工作台导航">
         {sections.map((section) => (
           <div key={section.name} className="flex flex-col gap-basalt-nav-gap">
-            {!compact && (
-              <SidebarPartition>
-                {section.name} · {section.machines.length}
-              </SidebarPartition>
-            )}
+            <SidebarPartition count={section.machines.length}>
+              {section.name}
+            </SidebarPartition>
             {section.machines.map((m) => {
               const connection = machineConnection(m, now);
               const label = {
@@ -444,64 +439,42 @@ function AppSidebar({
                 stale: "采集过期",
                 offline: "离线 · 心跳过期",
               }[connection];
+              const dot = {
+                online: "success",
+                stale: "warning",
+                offline: "danger",
+              }[connection] as "success" | "warning" | "danger";
               return (
-                <Tooltip key={m.id}>
-                  <TooltipTrigger asChild>
-                    <NavItem
-                      aria-label={m.name}
-                      aria-description={label}
-                      className="machine-nav-item"
-                      data-compact={compact}
-                      active={activeMachineId === m.id && page === "overview"}
-                      onClick={() => navigate("overview", m.id)}
-                    >
-                      <Monitor
-                        className="h-4 w-4 shrink-0"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                      {compact ? (
-                        <span className="sr-only">
-                          {m.name} · {label}
-                        </span>
-                      ) : (
-                        <span className="truncate">{m.name}</span>
-                      )}
-                      <span
-                        className="machine-status-dot"
-                        data-status={connection}
-                        aria-hidden="true"
-                      />
-                    </NavItem>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" sideOffset={8}>
-                    {m.name} · {label}
-                  </TooltipContent>
-                </Tooltip>
+                <SidebarItem
+                  key={m.id}
+                  icon={<Monitor strokeWidth={1.5} aria-hidden="true" />}
+                  label={m.name}
+                  tooltip={`${m.name} · ${label}`}
+                  dot={dot}
+                  aria-description={label}
+                  active={activeMachineId === m.id && page === "overview"}
+                  onClick={() => navigate("overview", m.id)}
+                />
               );
             })}
           </div>
         ))}
-        {!compact && <SidebarPartition>工作态势</SidebarPartition>}
+        <SidebarPartition>工作态势</SidebarPartition>
         <div
-          className={`flex flex-col gap-basalt-nav-gap ${compact ? "pt-basalt-layout" : ""}`}
+          className={`flex flex-col gap-basalt-nav-gap ${railCollapsed ? "pt-basalt-layout" : ""}`}
         >
-          <NavItem
-            aria-label="全局总览"
+          <SidebarItem
+            icon={<LayoutDashboard strokeWidth={1.5} aria-hidden="true" />}
+            label="全局总览"
             active={page === "overview" && !activeMachineId}
             onClick={() => navigate("overview", "")}
-          >
-            <LayoutDashboard className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-            {compact ? <span className="sr-only">全局总览</span> : "全局总览"}
-          </NavItem>
-          <NavItem
-            aria-label="Connect"
+          />
+          <SidebarItem
+            icon={<Plug strokeWidth={1.5} aria-hidden="true" />}
+            label="Connect"
             active={page === "connect"}
             onClick={() => navigate("connect", "")}
-          >
-            <Plug className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-            {compact ? <span className="sr-only">Connect</span> : "Connect"}
-          </NavItem>
+          />
         </div>
       </SidebarNav>
       <SidebarFooter>
