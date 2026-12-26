@@ -76,7 +76,7 @@ test("current task sheet renders snapshot and opens the matching realtime tab", 
   page,
 }) => {
   await workspace(page);
-  await page.getByRole("button", { name: "当前任务", exact: true }).click();
+  await page.getByRole("radio", { name: "当前任务", exact: true }).click();
   await expect(page.locator(".space-detail-current")).toContainText("本次读取");
   await expect(page.locator(".space-detail-current")).toContainText(
     "Review initial work",

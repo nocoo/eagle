@@ -3,6 +3,7 @@ import {
   Button,
   ContentIsland,
   LayerCard,
+  SegmentControl,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -30,6 +31,7 @@ import {
   AppShell,
   AppSkipLink,
 } from "@nocoo/basalt/components/app-shell";
+import { Banner } from "@nocoo/basalt/components/banner";
 import { Link } from "@nocoo/basalt/components/link";
 import { PageHeader } from "@nocoo/basalt/components/page-header";
 import { SectionRule } from "@nocoo/basalt/components/section-rule";
@@ -124,6 +126,7 @@ function SpaceDetail({
   machine: liveMachine,
   space: liveSpace,
   selection,
+  mobile,
   onAuthError,
   onPaneSelection,
   actions,
@@ -132,6 +135,7 @@ function SpaceDetail({
   machine: MachineView;
   space: Space;
   selection: { pane?: string } | null;
+  mobile: boolean;
   onAuthError: () => void;
   onPaneSelection?: (pane: string) => void;
   actions: ReactNode;
@@ -214,26 +218,34 @@ function SpaceDetail({
         <SheetDescription className="sr-only">
           {space.objective || "目标待补充"}
         </SheetDescription>
-        <fieldset className="space-mode-switch" aria-label="工作区视图">
-          <Button
-            size="sm"
-            variant={realtime ? "default" : "outline"}
-            aria-pressed={realtime}
-            onClick={() => setRealtime(true)}
-          >
-            <TerminalSquare size={14} />
-            实时模式
-          </Button>
-          <Button
-            size="sm"
-            variant={realtime ? "outline" : "default"}
-            aria-pressed={!realtime}
-            onClick={() => setRealtime(false)}
-          >
-            <Layers3 size={14} />
-            当前任务
-          </Button>
-        </fieldset>
+        <SegmentControl
+          appearance="surface"
+          fullWidth={mobile}
+          className="space-mode-switch"
+          aria-label="工作区视图"
+          value={realtime ? "realtime" : "current"}
+          onValueChange={(value) => setRealtime(value === "realtime")}
+          options={[
+            {
+              value: "realtime",
+              label: (
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <TerminalSquare size={14} aria-hidden="true" />
+                  实时模式
+                </span>
+              ),
+            },
+            {
+              value: "current",
+              label: (
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <Layers3 size={14} aria-hidden="true" />
+                  当前任务
+                </span>
+              ),
+            },
+          ]}
+        />
         {actions}
       </header>
       <div
@@ -743,14 +755,7 @@ export function App() {
                 }
               />
               {error && (
-                <LayerCard>
-                  <p
-                    role="alert"
-                    className="text-basalt-base text-basalt-danger"
-                  >
-                    {error}
-                  </p>
-                </LayerCard>
+                <Banner tone="danger" role="alert" description={error} />
               )}
               {!compactMachine && syncCaption}
               {page === "overview" &&
@@ -828,6 +833,7 @@ export function App() {
                 machine={detailMachine}
                 space={detailSpace}
                 selection={selection}
+                mobile={mobile}
                 onAuthError={expire}
                 onPaneSelection={(pane) =>
                   setSelection((previous) =>

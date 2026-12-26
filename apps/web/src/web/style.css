@@ -1752,19 +1752,8 @@
   text-overflow: ellipsis;
 }
 .space-mode-switch {
-  display: flex;
   flex: none;
-  align-items: center;
-  gap: 4px;
   min-width: 0;
-  margin: 0;
-}
-.space-mode-switch button {
-  white-space: nowrap;
-  height: 30px;
-  padding-inline: 10px;
-  gap: 5px;
-  font-size: var(--basalt-text-base);
 }
 .workspace-mobile-navigation {
   grid-area: navigation;
@@ -2263,10 +2252,6 @@
   .space-detail-identity {
     flex: none;
   }
-  .space-mode-switch button {
-    flex: 1;
-    padding-inline: 6px;
-  }
   .space-mode-switch {
     flex: 1;
   }
@@ -2334,7 +2319,7 @@
   }
 }
 @media (max-width: 359px) {
-  .space-mode-switch button > svg {
+  .space-mode-switch svg {
     display: none;
   }
 }

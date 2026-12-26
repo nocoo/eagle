@@ -8,6 +8,7 @@ import {
   Input,
   LayerCard,
 } from "@nocoo/basalt";
+import { Banner } from "@nocoo/basalt/components/banner";
 import {
   Select,
   SelectContent,
@@ -315,21 +316,23 @@ export function Connect({
         })}
       </div>
       {error && (
-        <LayerCard>
-          <p role="alert" className="text-basalt-base text-basalt-danger">
-            {error}
-          </p>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setError("");
-              void load();
-            }}
-          >
-            重试
-          </Button>
-        </LayerCard>
+        <Banner
+          tone="danger"
+          role="alert"
+          description={error}
+          action={
+            <Banner.Action
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setError("");
+                void load();
+              }}
+            >
+              重试
+            </Banner.Action>
+          }
+        />
       )}
       <div className="connect-layout">
         <section

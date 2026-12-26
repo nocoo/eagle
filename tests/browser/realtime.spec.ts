@@ -82,7 +82,7 @@ test("Space realtime receives screens, gates input, and closes sockets on leavin
   await page.goto("/overview");
   await page.getByRole("button", { name: "打开机器 Mac One" }).click();
   await page.getByRole("button", { name: "查看 Eagle", exact: true }).click();
-  await page.getByRole("button", { name: "实时模式", exact: true }).click();
+  await page.getByRole("radio", { name: "实时模式", exact: true }).click();
   await expect(page.getByText("ready from Herdr")).toBeVisible();
   await expect.poll(() => greetings, { timeout: 1000 }).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: "发送并回车" })).toBeDisabled();
@@ -90,9 +90,9 @@ test("Space realtime receives screens, gates input, and closes sockets on leavin
   await page.getByLabel("发送到当前 Pane").fill("hello");
   await page.getByRole("button", { name: "发送并回车" }).click();
   await expect.poll(() => inputs.length).toBe(1);
-  await page.getByRole("button", { name: "当前任务", exact: true }).click();
+  await page.getByRole("radio", { name: "当前任务", exact: true }).click();
   await expect.poll(() => closed).toBe(1);
-  await page.getByRole("button", { name: "实时模式", exact: true }).click();
+  await page.getByRole("radio", { name: "实时模式", exact: true }).click();
   await expect(page.getByText("ready from Herdr")).toBeVisible();
   acknowledge = false;
   await expect(page.getByRole("button", { name: "发送并回车" })).toBeDisabled();
@@ -198,7 +198,7 @@ test("terminal replacement clears drafts and renewable lease reconnect never rec
   await page.goto("/overview");
   await page.getByRole("button", { name: "打开机器 Mac One" }).click();
   await page.getByRole("button", { name: "查看 Eagle", exact: true }).click();
-  await page.getByRole("button", { name: "实时模式", exact: true }).click();
+  await page.getByRole("radio", { name: "实时模式", exact: true }).click();
   await expect(page.getByLabel("发送到当前 Pane")).toBeEnabled();
   await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await page.waitForTimeout(100);
