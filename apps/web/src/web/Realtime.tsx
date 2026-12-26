@@ -460,8 +460,8 @@ export function Realtime({
             </SelectContent>
           </Select>
           <Button
-            size="sm"
-            variant="outline"
+            size="icon-sm"
+            variant="ghost"
             aria-label="重新连接"
             onClick={() => setAttempt((n) => n + 1)}
           >
@@ -469,7 +469,7 @@ export function Realtime({
           </Button>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="sm" variant="outline" aria-label="实时输入说明">
+              <Button size="icon-sm" variant="ghost" aria-label="实时输入说明">
                 <ShieldAlert size={14} />
               </Button>
             </TooltipTrigger>

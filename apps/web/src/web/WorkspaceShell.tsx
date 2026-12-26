@@ -115,8 +115,8 @@ function WorkspaceSnapshot({
           </h2>
         </div>
         <Button
-          size="icon"
-          variant="outline"
+          size="icon-sm"
+          variant="ghost"
           disabled={current.busy}
           aria-label="刷新工作区快照"
           onClick={current.refresh}
@@ -285,7 +285,7 @@ export function WorkspaceShell({
   );
   const back = (
     <Button
-      size="icon"
+      size="icon-sm"
       variant="ghost"
       aria-label="返回机器页"
       title="返回机器页"
@@ -297,7 +297,7 @@ export function WorkspaceShell({
   const close = (
     <SheetClose asChild>
       <Button
-        size="icon"
+        size="icon-sm"
         variant="ghost"
         aria-label="关闭工作区"
         title="关闭工作区"
@@ -309,9 +309,8 @@ export function WorkspaceShell({
   const actions = (
     <Button
       ref={toggle}
-      size="icon"
-      variant="ghost"
-      className="workspace-information-toggle"
+      size="icon-sm"
+      variant={showInformation ? "secondary" : "ghost"}
       aria-label="工作区信息"
       title={showInformation ? "收起工作区信息" : "展开工作区信息"}
       aria-expanded={showInformation}

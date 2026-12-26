@@ -334,8 +334,8 @@ function SpaceCard({
         </span>
         <Button
           variant="ghost"
-          size="icon"
-          className="space-open-action h-7 w-7 shrink-0"
+          size="icon-sm"
+          className="space-open-action"
           onClick={() => onOpen()}
           aria-label={`查看 ${space.name}`}
         >
@@ -417,7 +417,7 @@ function RecentActivity({ machines }: { machines: MachineView[] }) {
         ))}
         {!changes.length && (
           <li>
-            <CheckCheck size={16} className="text-basalt-success-foreground" />
+            <CheckCheck size={16} className="text-basalt-success" />
             <p className="text-basalt-muted-foreground">
               尚无任务或布局变化记录。
             </p>
@@ -437,7 +437,7 @@ function EvidenceCoverage({ machines }: { machines: MachineView[] }) {
     ),
   );
   return (
-    <LayerCard padding="none" className="coverage-card">
+    <LayerCard padding="none">
       <div className="panel-heading">
         <span
           className="panel-icon"
@@ -583,7 +583,7 @@ export function Dashboard({
         <section className="metric-grid" aria-label="当前工作态势">
           <LayerCard className="overview-metric" padding="none">
             <div className="overview-glow" />
-            <div className="relative">
+            <div className="overview-metric-body relative">
               <h2 className="metric-eyebrow">
                 <Radio size={14} />
                 当前态势
@@ -606,37 +606,40 @@ export function Dashboard({
             return (
               <LayerCard
                 key={state}
+                padding="none"
                 className={`metric-card metric-${state}`}
                 style={accent(stateColors[state])}
               >
-                <div className="metric-title">
-                  <span>{STATE_LABEL[state]}</span>
-                  <Icon size={17} strokeWidth={1.5} />
+                <div className="metric-card-body">
+                  <div className="metric-title">
+                    <span>{STATE_LABEL[state]}</span>
+                    <Icon size={17} strokeWidth={1.5} />
+                  </div>
+                  <div className="metric-value">
+                    {counts[state].toString().padStart(2, "0")}
+                    <span>SPACES</span>
+                  </div>
+                  <SlotBar
+                    items={spaces.map((s) => ({
+                      color:
+                        s.state === state
+                          ? stateColors[state]
+                          : "hsl(var(--basalt-accent-12) / .15)",
+                    }))}
+                    ariaLabel={`${counts[state]} / ${spaces.length} 个 Space ${STATE_LABEL[state]}`}
+                    heightClass="h-1.5"
+                    gapClass="gap-1"
+                  />
+                  <p className="metric-caption">
+                    {state === "active"
+                      ? "任务正在推进"
+                      : state === "attention"
+                        ? "存在阻塞或失败证据"
+                        : state === "verified"
+                          ? "交付证据已交叉验证"
+                          : "等待补足或核对证据"}
+                  </p>
                 </div>
-                <div className="metric-value">
-                  {counts[state].toString().padStart(2, "0")}
-                  <span>SPACES</span>
-                </div>
-                <SlotBar
-                  items={spaces.map((s) => ({
-                    color:
-                      s.state === state
-                        ? stateColors[state]
-                        : "hsl(var(--basalt-accent-12) / .15)",
-                  }))}
-                  ariaLabel={`${counts[state]} / ${spaces.length} 个 Space ${STATE_LABEL[state]}`}
-                  heightClass="h-1.5"
-                  gapClass="gap-1"
-                />
-                <p className="metric-caption">
-                  {state === "active"
-                    ? "任务正在推进"
-                    : state === "attention"
-                      ? "存在阻塞或失败证据"
-                      : state === "verified"
-                        ? "交付证据已交叉验证"
-                        : "等待补足或核对证据"}
-                </p>
               </LayerCard>
             );
           })}
@@ -932,7 +935,7 @@ export function Dashboard({
               }
             />
             <RecentActivity machines={machines} />
-            <LayerCard padding="none" className="agents-card">
+            <LayerCard padding="none">
               <div className="panel-heading">
                 <span
                   className="panel-icon"

@@ -295,14 +295,20 @@ export function Connect({
         ].map(([Icon, number, title, description]) => {
           const StepIcon = Icon as typeof Plus;
           return (
-            <LayerCard key={String(number)} className="connect-step">
-              <span className="panel-icon">
-                <StepIcon size={18} />
-              </span>
-              <div>
-                <span className="section-index">{String(number)}</span>
-                <strong>{String(title)}</strong>
-                <p>{String(description)}</p>
+            <LayerCard
+              key={String(number)}
+              padding="none"
+              className="connect-step-card"
+            >
+              <div className="connect-step">
+                <span className="panel-icon">
+                  <StepIcon size={18} />
+                </span>
+                <div>
+                  <span className="section-index">{String(number)}</span>
+                  <strong>{String(title)}</strong>
+                  <p>{String(description)}</p>
+                </div>
               </div>
             </LayerCard>
           );
@@ -380,7 +386,7 @@ export function Connect({
                         }}
                       >
                         <Input
-                          className="min-w-[10rem] flex-1"
+                          className="min-w-40 flex-1"
                           aria-label="新的分组名称"
                           value={editGroupName}
                           onChange={(e) => setEditGroupName(e.target.value)}
@@ -440,7 +446,7 @@ export function Connect({
               <Badge tone="neutral">{machines?.length ?? "—"}</Badge>
             </div>
             <Button
-              size="sm"
+              size="icon-sm"
               variant="ghost"
               aria-label="刷新机器列表"
               onClick={() => void load()}
@@ -514,32 +520,32 @@ export function Connect({
                       {time(state.lastSeen)}
                     </p>
                   )}
-                  <Field label="侧栏分组" htmlFor={`group-${machine.id}`}>
-                    <Select
-                      value={machineGroups.assignments[machine.id] ?? "default"}
-                      onValueChange={(value) =>
-                        void assignGroup(
-                          machine.id,
-                          value === "default" ? null : value,
-                        )
-                      }
-                      disabled={busy}
-                    >
+                  <Select
+                    value={machineGroups.assignments[machine.id] ?? "default"}
+                    onValueChange={(value) =>
+                      void assignGroup(
+                        machine.id,
+                        value === "default" ? null : value,
+                      )
+                    }
+                    disabled={busy}
+                  >
+                    <Field label="侧栏分组" htmlFor={`group-${machine.id}`}>
                       <SelectTrigger id={`group-${machine.id}`}>
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="default">
-                          {DEFAULT_MACHINE_GROUP_NAME}
+                    </Field>
+                    <SelectContent>
+                      <SelectItem value="default">
+                        {DEFAULT_MACHINE_GROUP_NAME}
+                      </SelectItem>
+                      {machineGroups.groups.map((group) => (
+                        <SelectItem key={group.id} value={group.id}>
+                          {group.name}
                         </SelectItem>
-                        {machineGroups.groups.map((group) => (
-                          <SelectItem key={group.id} value={group.id}>
-                            {group.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <div className="connect-machine-actions">
                     {state && machine.enabled && (
                       <Button
@@ -742,7 +748,7 @@ export function Connect({
         </div>
       </div>
       {issued && (
-        <LayerCard padding="lg" className="connect-prompt">
+        <LayerCard padding="lg" outlined>
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 font-semibold">
               <Terminal size={18} />
@@ -787,7 +793,7 @@ export function Connect({
               }
             >
               {copied === "prompt" ? <Check size={15} /> : <Copy size={15} />}
-              <span className="w-[7em]">
+              <span className="w-28 text-center">
                 {copied === "prompt" ? "已复制提示词" : "复制完整提示词"}
               </span>
             </Button>

@@ -30,7 +30,7 @@ export function EnvironmentResources({
         hint={offline ? "机器离线 · 显示最后采样" : "按实际采样时间"}
       />
       {children}
-      <LayerCard className="resource-current">
+      <LayerCard>
         <div className="resource-chart-heading">
           <strong>当前采样</strong>
           <CardHelp label="资源采样说明">

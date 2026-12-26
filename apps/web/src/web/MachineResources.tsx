@@ -53,6 +53,7 @@ function ResourceCard({
 }) {
   return (
     <LayerCard
+      padding="sm"
       className={`resource-metric-card ${className}`}
       data-metric={metric}
     >

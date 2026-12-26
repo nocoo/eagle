@@ -99,7 +99,7 @@ function AccessGate() {
         <EnvironmentSwitch />
         <FamilyActions />
       </nav>
-      <LayerCard className="access-card">
+      <LayerCard padding="xl" className="access-card">
         <span className="access-mark">
           <Mark size={64} />
         </span>
@@ -843,7 +843,7 @@ export function App() {
             )}
           </WorkspaceShell>
         ) : (
-          <SheetContent side="right" className="space-sheet">
+          <SheetContent side="right">
             <SheetTitle>Space 已关闭</SheetTitle>
             <SheetDescription>
               可在最近历史查看之前的任务与证据。
