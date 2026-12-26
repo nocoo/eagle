@@ -396,10 +396,12 @@ function RecentActivity({ machines }: { machines: MachineView[] }) {
           <Sparkles size={16} />
         </span>
         <h2>最近变化</h2>
-        <Badge tone="neutral">{changes.length}</Badge>
-        <CardHelp label="最近变化说明">
-          各机器最近一次任务或拓扑变化 · 保留变化的采集时间
-        </CardHelp>
+        <div className="ml-auto flex items-center gap-2">
+          <Badge tone="neutral">{changes.length}</Badge>
+          <CardHelp label="最近变化说明">
+            各机器最近一次任务或拓扑变化 · 保留变化的采集时间
+          </CardHelp>
+        </div>
       </div>
       <ol className="activity-feed">
         {changes.slice(0, 7).map((item) => (
@@ -444,12 +446,14 @@ function EvidenceCoverage({ machines }: { machines: MachineView[] }) {
           <ShieldCheck size={16} />
         </span>
         <h2>证据覆盖</h2>
-        <span className="mono ml-auto text-basalt-sm text-basalt-muted-foreground">
-          {panes.length} PANES
-        </span>
-        <CardHelp label="证据覆盖说明">
-          覆盖表示存在记录。只有当前任务的结论、Goal、Git、测试与线上证据一致，才计入已验证完成。
-        </CardHelp>
+        <div className="ml-auto flex items-center gap-2">
+          <span className="mono text-basalt-sm text-basalt-muted-foreground">
+            {panes.length} PANES
+          </span>
+          <CardHelp label="证据覆盖说明">
+            覆盖表示存在记录。只有当前任务的结论、Goal、Git、测试与线上证据一致，才计入已验证完成。
+          </CardHelp>
+        </div>
       </div>
       <div className="coverage-rows">
         {evidenceKinds.map((kind, i) => {

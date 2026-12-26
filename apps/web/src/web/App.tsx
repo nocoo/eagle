@@ -663,6 +663,7 @@ export function App() {
       <AppMain className="relative" tabIndex={-1}>
         <AppHeader
           title={title}
+          titleAs="span"
           breadcrumbs={mobile ? undefined : [{ label: "工作台" }]}
           leading={
             mobile ? (

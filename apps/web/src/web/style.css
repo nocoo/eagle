@@ -575,9 +575,6 @@
   font-size: var(--basalt-text-base);
   font-weight: 600;
 }
-.panel-heading > button:last-child {
-  margin-left: auto;
-}
 .panel-icon {
   display: flex;
   color: var(--eagle-color);
@@ -711,9 +708,6 @@
 .topology-compact .pane-button {
   padding: 7px 6px;
   gap: 4px;
-}
-.panel-heading > .basalt-ui {
-  margin-left: auto;
 }
 .coverage-row > .mono {
   color: hsl(var(--basalt-muted-foreground));

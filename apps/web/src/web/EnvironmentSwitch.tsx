@@ -12,8 +12,7 @@ export function EnvironmentSwitch() {
   return (
     <>
       <SegmentControl
-        legend="环境"
-        className="[&>legend]:sr-only [&_[data-slot=segment-control-viewport]]:overflow-visible [&_[data-slot=segment-control-viewport]]:pb-0"
+        aria-label="环境"
         value={environment}
         options={[
           { value: "local", label: "Local" },
