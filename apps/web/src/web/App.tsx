@@ -523,6 +523,8 @@ export function App() {
   const mobileSheetId = useId();
   const [syncing, setSyncing] = useState(false);
   const fetching = useRef(false);
+  const pollingActive = useRef(true);
+  pollingActive.current = page === "overview" && !selection;
   useEffect(() => {
     if (machineId !== null || page !== "overview" || !data?.machines.length)
       return;
@@ -572,10 +574,10 @@ export function App() {
   useEffect(() => {
     void refresh();
     const interval = setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 5000);
+      if (!document.hidden && pollingActive.current) void refresh();
+    }, 30000);
     const visible = () => {
-      if (!document.hidden) void refresh();
+      if (!document.hidden && pollingActive.current) void refresh();
     };
     document.addEventListener("visibilitychange", visible);
     return () => {

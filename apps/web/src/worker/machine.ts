@@ -8,6 +8,47 @@ import type {
 import { agentTokens } from "./auth.ts";
 import { LiveRelay } from "./realtime.ts";
 
+function equalValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++)
+      if (!equalValue(a[i], b[i])) return false;
+    return true;
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  for (const key of keys)
+    if (!Object.hasOwn(right, key) || !equalValue(left[key], right[key]))
+      return false;
+  return true;
+}
+
+function spacesUnchanged(previous: Report, next: Report): boolean {
+  if (!equalValue(previous.spaces, next.spaces)) return false;
+  const beforeAt = Date.parse(previous.capturedAt);
+  const afterAt = Date.parse(next.capturedAt);
+  for (const space of next.spaces) {
+    for (const tab of space.tabs) {
+      for (const pane of tab.panes) {
+        for (const item of pane.evidence) {
+          const observed = Date.parse(item.observedAt);
+          const beforeAge = beforeAt - observed;
+          const afterAge = afterAt - observed;
+          const beforeIn = beforeAge <= 86_400_000 && beforeAge >= -300_000;
+          const afterIn = afterAge <= 86_400_000 && afterAge >= -300_000;
+          if (beforeIn !== afterIn) return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 /** Current deterministic state for one machine plus the live relay. */
 export class MachineState extends DurableObject<Env> {
   private live = new LiveRelay(this.ctx, (id) => this.authorized(id));
@@ -33,6 +74,7 @@ export class MachineState extends DurableObject<Env> {
       credentialId,
       spaceId,
       request.headers.get("x-live-format") === "styled-text-v1",
+      request.headers.get("x-live-keepalive") === "protocol",
     );
   }
   webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) {
@@ -55,21 +97,9 @@ export class MachineState extends DurableObject<Env> {
   }
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // Retired storage from the AI report, resource-sample and semantic-manager
-    // features. Dropping empty tables costs microseconds and keeps objects clean.
-    ctx.storage.sql.exec(`DROP TABLE IF EXISTS hourly_facts;
-DROP TABLE IF EXISTS resource_samples;
-DROP TABLE IF EXISTS daily_jobs;
-DROP TABLE IF EXISTS semantic_records;
-DROP TABLE IF EXISTS semantic_current;
-DROP TABLE IF EXISTS fact_evidence;
-DROP TABLE IF EXISTS live_tasks;
-DROP TABLE IF EXISTS summary_receipts;
-DROP TABLE IF EXISTS summary_outbox;
-DROP TABLE IF EXISTS hourly_jobs;
-DROP TABLE IF EXISTS hourly_steps;`);
-    ctx.storage.kv.delete("fact-keys");
-    ctx.storage.kv.delete("manager");
+    ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'),
+    );
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS receipts (
       seq INTEGER PRIMARY KEY AUTOINCREMENT,
       report_id TEXT NOT NULL UNIQUE,
@@ -86,6 +116,17 @@ DROP TABLE IF EXISTS hourly_steps;`);
           name: config?.name ?? state.name,
         }
       : null;
+  }
+
+  overviewEntry(id: string): {
+    registration: Registration | null;
+    current: MachineView | null;
+  } {
+    const registration = this.registration(id);
+    return {
+      registration,
+      current: registration?.enabled ? this.current() : null,
+    };
   }
 
   registration(id: string): Registration | null {
@@ -182,14 +223,17 @@ DROP TABLE IF EXISTS hourly_steps;`);
             digest,
           )
           .one().seq;
+      if (!receipt && seq > 1000 && seq % 100 === 0)
+        sql.exec("DELETE FROM receipts WHERE seq <= ?", seq - 1000);
       const newer =
         !previous ||
         report.capturedAt > previous.report.capturedAt ||
         (report.capturedAt === previous.report.capturedAt &&
           report.reportId > previous.report.reportId);
-      const changes = newer
-        ? changesBetween(previous?.report ?? null, report)
-        : [];
+      const changes =
+        newer && (!previous || !spacesUnchanged(previous.report, report))
+          ? changesBetween(previous?.report ?? null, report)
+          : [];
       const current: MachineView = newer
         ? {
             id: report.machine.id,
@@ -212,7 +256,7 @@ DROP TABLE IF EXISTS hourly_steps;`);
 
   async alarm() {
     this.live.sweep();
-    await this.live.schedule();
+    await this.live.schedule(true);
   }
 
   heartbeat(warning?: string, credentialId: string | null = null) {

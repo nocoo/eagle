@@ -4,10 +4,7 @@ import {
   MachineInput,
   MachineName,
 } from "../../../../packages/contracts/src/connect.ts";
-import {
-  MachineGroupInput,
-  type MachineGroupState,
-} from "../../../../packages/contracts/src/machine-groups.ts";
+import { MachineGroupInput } from "../../../../packages/contracts/src/machine-groups.ts";
 import {
   HeartbeatSchema,
   ReportSchema,
@@ -79,7 +76,7 @@ function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object")
     return `{${Object.entries(value)
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
       .join(",")}}`;
   return JSON.stringify(value);
@@ -141,43 +138,10 @@ async function ingest(
     throw new HttpError(409, "reportId already used for different content");
   return json(result, result.duplicate ? 200 : 201);
 }
-async function fleetIds(env: Env) {
-  const directory = env.DIRECTORY.getByName("fleet");
-  const deleted = new Set(await directory.deletedIds());
-  const ids = [
-    ...new Set([...Object.keys(agentTokens(env)), ...(await directory.ids())]),
-  ]
-    .filter((id) => !deleted.has(id))
-    .sort();
-  return { directory, ids };
-}
-async function registrations(env: Env) {
-  const { ids } = await fleetIds(env);
-  const machines = await Promise.all(
-    ids.map((id) => env.MACHINES.getByName(id).registration(id)),
+async function directorySnapshot(env: Env) {
+  return env.DIRECTORY.getByName("fleet").snapshot(
+    Object.keys(agentTokens(env)),
   );
-  return machines.filter((m) => m !== null);
-}
-async function machineGroupState(
-  env: Env,
-  ids: string[],
-): Promise<MachineGroupState> {
-  return env.DIRECTORY.getByName("fleet").machineGroups(ids);
-}
-function _positive(
-  value: string | null,
-  fallback: number,
-  max = Number.MAX_SAFE_INTEGER,
-) {
-  if (value === null) return fallback;
-  if (
-    !/^\d+$/.test(value) ||
-    Number(value) < 1 ||
-    !Number.isSafeInteger(Number(value)) ||
-    Number(value) > max
-  )
-    throw new HttpError(400, "Invalid pagination parameter");
-  return Number(value);
 }
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -195,6 +159,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (!identity) throw new HttpError(401, "Invalid agent token");
       if (request.headers.get("X-Eagle-Machine") !== identity.machineId)
         throw new HttpError(403, "Machine identity mismatch");
+      const agentExpires = Date.now() + 24 * 60 * 60000;
       return env.MACHINES.getByName(identity.machineId).fetch(
         new Request("https://internal/realtime", {
           headers: {
@@ -206,8 +171,11 @@ async function route(request: Request, env: Env): Promise<Response> {
                 ? "styled-text-v1"
                 : "text",
             "x-live-expires": String(
-              Math.min(expires, identity.expires ?? expires),
+              Math.min(agentExpires, identity.expires ?? agentExpires),
             ),
+            ...(request.headers.get("X-Eagle-Realtime-Keepalive") === "protocol"
+              ? { "x-live-keepalive": "protocol" }
+              : {}),
             ...(identity.credentialId
               ? { "x-live-credential": identity.credentialId }
               : {}),
@@ -302,11 +270,16 @@ async function route(request: Request, env: Env): Promise<Response> {
   const viewer = await viewerIdentity(request, env);
   if (!viewer) throw new HttpError(401, "Sign in required");
   if (path === "/api/v1/machines" && request.method === "GET") {
-    const { ids } = await fleetIds(env);
+    const { ids, machineGroups } = await directorySnapshot(env);
+    const machines = (
+      await Promise.all(
+        ids.map((id) => env.MACHINES.getByName(id).registration(id)),
+      )
+    ).filter((m) => m !== null);
     return json({
-      machines: await registrations(env),
+      machines,
       canIssue: !!env.AGENT_SIGNING_KEY && env.AGENT_SIGNING_KEY.length >= 32,
-      machineGroups: await machineGroupState(env, ids),
+      machineGroups,
     });
   }
   if (path === "/api/v1/machines" && request.method === "POST") {
@@ -369,10 +342,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     });
   }
   if (path === "/api/v1/machine-groups") {
-    const { ids } = await fleetIds(env);
     const directory = env.DIRECTORY.getByName("fleet");
     if (request.method === "GET")
-      return json(await machineGroupState(env, ids));
+      return json((await directorySnapshot(env)).machineGroups);
     if (request.method === "POST") {
       const parsed = MachineGroupInput.safeParse(await body(request));
       if (!parsed.success) throw new HttpError(400, "Invalid group name");
@@ -442,17 +414,22 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") throw new HttpError(405, "Method not allowed");
   if (path === "/api/v1/me") return json(await withProfile(viewer));
   if (path === "/api/v1/overview") {
-    const { ids } = await fleetIds(env);
-    const enabled = (await registrations(env)).filter((m) => m.enabled);
-    const enabledIds = enabled.map((m) => m.id);
-    const states = await Promise.all(
-      enabledIds.map((id) => env.MACHINES.getByName(id).current()),
+    const { ids, machineGroups } = await directorySnapshot(env);
+    const entries = await Promise.all(
+      ids.map((id) => env.MACHINES.getByName(id).overviewEntry(id)),
     );
+    const machines = [];
+    const pendingMachines: string[] = [];
+    for (const entry of entries) {
+      if (!entry.registration?.enabled) continue;
+      if (entry.current) machines.push(entry.current);
+      else pendingMachines.push(entry.registration.id);
+    }
     return json({
       now: new Date().toISOString(),
-      machines: states.filter((state) => state !== null),
-      pendingMachines: enabledIds.filter((_, index) => states[index] === null),
-      machineGroups: await machineGroupState(env, ids),
+      machines,
+      pendingMachines,
+      machineGroups,
     });
   }
   throw new HttpError(404, "Not found");

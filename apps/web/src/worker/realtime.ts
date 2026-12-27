@@ -12,6 +12,7 @@ type Attachment = {
   seen: number;
   credentialId: string | null;
   styledFrames?: boolean;
+  protocolKeepalive?: boolean;
   spaceId?: string;
   subscriptionId?: string;
   control?: boolean;
@@ -28,17 +29,30 @@ const paneKey = (paneId: string, terminalId: string) =>
     .update(JSON.stringify([paneId, terminalId]))
     .digest("base64url")
     .slice(0, 22);
-export async function scheduleEarlier(ctx: DurableObjectState, when: number) {
-  if (!Number.isFinite(when)) return;
+export async function syncAlarm(
+  ctx: DurableObjectState,
+  when: number,
+  reconcile = false,
+) {
+  if (!Number.isFinite(when)) {
+    if (reconcile) await ctx.storage.deleteAlarm();
+    return;
+  }
   const previous = await ctx.storage.getAlarm();
-  if (previous === null || when < previous) await ctx.storage.setAlarm(when);
+  if (previous === null || when < previous || (reconcile && when !== previous))
+    await ctx.storage.setAlarm(when);
 }
 // Attachments contain routing/leases only. Terminal text and inputs are never persisted.
 export class LiveRelay {
+  private ctx: DurableObjectState;
+  private authorized: (id: string | null) => boolean;
   constructor(
-    private ctx: DurableObjectState,
-    private authorized: (id: string | null) => boolean,
-  ) {}
+    ctx: DurableObjectState,
+    authorized: (id: string | null) => boolean,
+  ) {
+    this.ctx = ctx;
+    this.authorized = authorized;
+  }
   private sockets() {
     return this.ctx
       .getWebSockets("live")
@@ -125,25 +139,42 @@ export class LiveRelay {
         ...(this.meta(agent).styledFrames ? { format: "styled-text-v1" } : {}),
       });
   }
+  private lastSeen(s: WebSocket, a: Attachment) {
+    const auto = this.ctx.getWebSocketAutoResponseTimestamp(s)?.getTime() ?? 0;
+    return Math.max(a.seen, auto);
+  }
   private prune() {
+    const now = Date.now();
     for (const s of this.sockets()) {
       const a = this.meta(s);
       if (a.role === "agent" && !this.authorized(a.credentialId))
         s.close(4001, "Authorization revoked");
-      else if (a.expires <= Date.now()) {
+      else if (a.expires <= now) {
         s.close(4002, "Renew authorization");
-      } else if (Date.now() - a.seen >= 90000)
+      } else if (
+        !(a.role === "agent" && a.protocolKeepalive) &&
+        now - this.lastSeen(s, a) >= 90000
+      )
         s.close(4000, "Heartbeat timeout");
     }
   }
-  async schedule() {
+  async schedule(reconcile = false) {
+    const sockets = this.sockets();
+    if (sockets.length === 0) {
+      await syncAlarm(this.ctx, Number.POSITIVE_INFINITY, true);
+      return;
+    }
+    // Without active viewers, only wake for lease expiry; viewer/agent connect prunes stale bridges on demand.
+    const hasViewers = this.viewers().length > 0;
     const next = Math.min(
-      ...this.sockets().map((s) => {
+      ...sockets.map((s) => {
         const a = this.meta(s);
-        return Math.min(a.expires, a.seen + 90000);
+        if (!hasViewers || (a.role === "agent" && a.protocolKeepalive))
+          return a.expires;
+        return Math.min(a.expires, this.lastSeen(s, a) + 90000);
       }),
     );
-    await scheduleEarlier(this.ctx, next);
+    await syncAlarm(this.ctx, next, reconcile);
   }
   sweep() {
     this.prune();
@@ -156,12 +187,18 @@ export class LiveRelay {
     credentialId: string | null,
     spaceId?: string,
     styledFrames = false,
+    protocolKeepalive = false,
   ) {
     this.prune();
     if (role === "agent" && !this.authorized(credentialId))
       return new Response(null, { status: 401 });
-    if (role === "agent" && this.agent())
-      return new Response(null, { status: 409 });
+    if (role === "agent") {
+      const existingAgent = this.agent();
+      if (existingAgent) {
+        this.send(existingAgent, { type: "pong" });
+        return new Response(null, { status: 409 });
+      }
+    }
     const viewers = this.viewers();
     if (
       role === "viewer" &&
@@ -180,6 +217,9 @@ export class LiveRelay {
       seen: Date.now(),
       credentialId,
       styledFrames,
+      ...(role === "agent" && protocolKeepalive
+        ? { protocolKeepalive: true }
+        : {}),
       ...(role === "viewer"
         ? {
             spaceId,
@@ -193,7 +233,7 @@ export class LiveRelay {
     };
     this.ctx.acceptWebSocket(server, ["live"]);
     server.serializeAttachment(attachment);
-    this.ctx.waitUntil(this.schedule());
+    this.ctx.waitUntil(this.schedule(true));
     this.subscriptions();
     this.status();
     return new Response(null, { status: 101, webSocket: pair[0] });
@@ -325,8 +365,10 @@ export class LiveRelay {
       for (const s of this.viewers()) s.close(1012, "Bridge disconnected");
     this.subscriptions();
     this.status();
+    this.ctx.waitUntil(this.schedule(true));
   }
   revoke() {
     for (const s of this.sockets()) s.close(4001, "Credentials changed");
+    this.ctx.waitUntil(this.schedule(true));
   }
 }

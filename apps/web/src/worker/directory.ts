@@ -7,13 +7,6 @@ import {
 
 /** Control-plane index only. Each machine owns its metadata and authentication. */
 export class MachineDirectory extends DurableObject<Env> {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    // Retired AI configuration and its sealed credential; nothing reads them now.
-    ctx.storage.kv.delete("daily-settings");
-    ctx.storage.kv.delete("hourly-settings");
-    ctx.storage.kv.delete("ai-credential");
-  }
   ids(): string[] {
     return [...this.ctx.storage.kv.list({ prefix: "machine:" })].map(([key]) =>
       key.slice(8),
@@ -23,6 +16,16 @@ export class MachineDirectory extends DurableObject<Env> {
     return [...this.ctx.storage.kv.list({ prefix: "deleted:" })].map(([key]) =>
       key.slice(8),
     );
+  }
+  snapshot(legacyIds: string[] = []): {
+    ids: string[];
+    machineGroups: MachineGroupState;
+  } {
+    const deleted = new Set(this.deletedIds());
+    const ids = [...new Set([...legacyIds, ...this.ids()])]
+      .filter((id) => !deleted.has(id))
+      .sort();
+    return { ids, machineGroups: this.machineGroups(ids) };
   }
   add(id: string): boolean {
     this.ctx.storage.kv.delete(`deleted:${id}`);

@@ -1250,3 +1250,117 @@ test("abrupt viewer termination promptly removes its last subscription", async (
     agent.terminate();
   }
 });
+
+test("realtime survives DO eviction, handles auto-response and protocol pings, and skips redundant ingest diffs", async () => {
+  const first = currentReport("evict-live-1");
+  assert.equal((await request("/api/v1/reports", first)).status, 201);
+  const unchanged = {
+    ...first,
+    reportId: "evict-live-2",
+    capturedAt: tick(),
+  };
+  assert.equal((await request("/api/v1/reports", unchanged)).status, 201);
+  const afterUnchanged = (await (
+    await request("/api/v1/overview", undefined, viewer)
+  ).json()) as {
+    machines: { id: string; changes: string[]; revision: number }[];
+  };
+  const macOne = afterUnchanged.machines.find((m) => m.id === "mac-one");
+  assert(macOne);
+  assert(macOne.changes.length > 0);
+
+  const agent = await liveSocket("/api/v1/realtime-agent", {
+    Authorization: `Bearer ${token}`,
+    "X-Eagle-Machine": "mac-one",
+    "X-Eagle-Realtime-Format": "styled-text-v1",
+    "X-Eagle-Realtime-Keepalive": "protocol",
+  });
+  const pongs: string[] = [];
+  const subscriptions: { spaceId: string; subscriptionId: string }[][] = [];
+  agent.on("message", (bytes) => {
+    const message = JSON.parse(String(bytes));
+    if (message.type === "pong") pongs.push("app");
+    if (message.type === "subscriptions") subscriptions.push(message.spaces);
+  });
+  let protocolPong = false;
+  agent.on("pong", () => {
+    protocolPong = true;
+  });
+  let client: NativeWebSocket | undefined;
+  try {
+    agent.send(JSON.stringify({ type: "ping" }));
+    agent.ping();
+    const pingDeadline = Date.now() + 2000;
+    while ((pongs.length === 0 || !protocolPong) && Date.now() < pingDeadline)
+      await new Promise((r) => setTimeout(r, 20));
+    assert(pongs.includes("app"), "Auto-response must answer application ping");
+    assert(protocolPong, "Runtime must answer protocol-level WebSocket ping");
+
+    // Simulate hibernation by evicting the Durable Object while the agent socket stays open.
+    await mf.unsafeEvictDurableObject("eagle", "MachineState", {
+      name: "mac-one",
+    });
+
+    subscriptions.length = 0;
+    client = await liveSocket(
+      "/api/v1/realtime?machine=mac-one&space=default:w1&format=styled-text-v1",
+      { "Cf-Access-Jwt-Assertion": viewer },
+    );
+    const subDeadline = Date.now() + 2000;
+    while (
+      (subscriptions.at(-1)?.length ?? 0) === 0 &&
+      Date.now() < subDeadline
+    )
+      await new Promise((r) => setTimeout(r, 20));
+    const sub = subscriptions.at(-1)?.[0];
+    assert(
+      sub,
+      "Evicted MachineState must restore agent routing from attachments",
+    );
+
+    const frames: string[] = [];
+    client.on("message", (bytes) => {
+      const message = JSON.parse(String(bytes));
+      if (message.type === "frame") frames.push(message.text);
+    });
+    agent.send(
+      JSON.stringify({
+        type: "topology",
+        ...sub,
+        tabs: [
+          {
+            id: "t1",
+            name: "T1",
+            panes: [
+              {
+                id: "p1",
+                terminalId: "term-1",
+                title: "P1",
+                rect: { x: 0, y: 0, width: 1, height: 1 },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    agent.send(
+      JSON.stringify({
+        type: "frame",
+        ...sub,
+        paneId: "p1",
+        terminalId: "term-1",
+        revision: 1,
+        text: "after eviction",
+        observedAt: new Date().toISOString(),
+      }),
+    );
+    const frameDeadline = Date.now() + 2000;
+    while (frames.length === 0 && Date.now() < frameDeadline)
+      await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(frames, ["after eviction"]);
+  } finally {
+    client?.terminate();
+    agent.terminate();
+  }
+});

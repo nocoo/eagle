@@ -146,9 +146,12 @@ export function Realtime({
       const ws = new WebSocket(url);
       socket.current = ws;
       let last = Date.now();
+      let lastPing = Date.now();
       ws.onopen = () => {
-        if (!disposed && socket.current === ws)
+        if (!disposed && socket.current === ws) {
+          lastPing = Date.now();
           ws.send(JSON.stringify({ type: "ping" }));
+        }
       };
       ws.onmessage = (e) => {
         if (disposed || socket.current !== ws) return;
@@ -265,15 +268,18 @@ export function Realtime({
       };
       heartbeat = setInterval(() => {
         if (socket.current !== ws) return;
+        const now = Date.now();
         if (
-          Date.now() - last > 30000 ||
-          (pending.current && Date.now() - pending.current.at > 10000)
+          now - last > 75000 ||
+          (pending.current && now - pending.current.at > 10000)
         ) {
           ws.close(4000, "Response timeout");
           return;
         }
-        if (ws.readyState === WebSocket.OPEN)
+        if (ws.readyState === WebSocket.OPEN && now - lastPing >= 30000) {
+          lastPing = now;
           ws.send(JSON.stringify({ type: "ping" }));
+        }
       }, 5000);
     };
     const visibility = () => {

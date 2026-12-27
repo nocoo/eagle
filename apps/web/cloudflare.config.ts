@@ -42,8 +42,11 @@ export default defineConfig((ctx) => {
       workersDev: false,
       previewUrls: false,
       observability: {
-        enabled: true,
-        headSamplingRate: 1,
+        logs: {
+          enabled: true,
+          invocationLogs: false,
+          headSamplingRate: 1,
+        },
       },
       assets: {
         notFoundHandling: "single-page-application",
