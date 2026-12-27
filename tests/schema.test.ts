@@ -113,6 +113,10 @@ test("environment telemetry accepts bounded evidence and keeps old v1 snapshots 
       machine: { ...report().machine, telemetry: sample },
     });
   assert.equal(parse(value).success, true);
+  assert.equal(parse({ ...value, sampleIntervalSeconds: 120 }).success, true);
+  assert.equal(parse({ ...value, sampleIntervalSeconds: 600 }).success, true);
+  assert.equal(parse({ ...value, sampleIntervalSeconds: 29 }).success, false);
+  assert.equal(parse({ ...value, sampleIntervalSeconds: 601 }).success, false);
   assert.equal(parse(telemetry()).success, true);
   assert.equal(
     parse({ ...value, vpn: { ...value.vpn, remoteIp: "203.0.113.1" } }).success,

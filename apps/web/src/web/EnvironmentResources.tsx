@@ -1,6 +1,7 @@
 import { LayerCard } from "@nocoo/basalt";
 import { SectionRule } from "@nocoo/basalt/components/section-rule";
 import type { ReactNode } from "react";
+import { machineThresholds } from "../../../../packages/contracts/src/assessment.ts";
 import type { MachineView } from "../../../../packages/contracts/src/schema.ts";
 import { age } from "./api.ts";
 import { CardHelp } from "./CardHelp.tsx";
@@ -17,7 +18,8 @@ export function EnvironmentResources({
 }) {
   const { time, zone } = useTimezone();
   const telemetry = machine.report.machine.telemetry;
-  const offline = age(machine.lastSeen, now) > 90;
+  const offline =
+    age(machine.lastSeen, now) > machineThresholds(machine).offlineAfter;
   return (
     <section className="environment-resources" aria-label="环境资源">
       <SectionRule

@@ -8,6 +8,7 @@ import {
   Monitor,
 } from "@nocoo/basalt/icons";
 import type { ReactNode } from "react";
+import { machineThresholds } from "../../../../packages/contracts/src/assessment.ts";
 import type { MachineView } from "../../../../packages/contracts/src/schema.ts";
 import { age } from "./api.ts";
 import { CardHelp } from "./CardHelp.tsx";
@@ -98,17 +99,20 @@ export function MachineResources({
   const hardware = telemetry?.hardware;
   const traffic = telemetry?.traffic;
   const temperature = telemetry?.temperature;
+  const { interval, offlineAfter, staleAfter } = machineThresholds(machine);
   const stale =
-    age(machine.lastSeen, now) > 90 ||
-    age(machine.report.capturedAt, now) > 300 ||
-    (!!telemetry && age(telemetry.observedAt, now) > 90);
+    age(machine.lastSeen, now) > offlineAfter ||
+    age(machine.report.capturedAt, now) > staleAfter ||
+    (!!telemetry && age(telemetry.observedAt, now) > offlineAfter);
   const hardwareStale =
-    stale || (!!hardware && age(hardware.observedAt, now) > 90);
+    stale || (!!hardware && age(hardware.observedAt, now) > offlineAfter);
   const networkStale =
     stale ||
-    (!!telemetry?.network && age(telemetry.network.observedAt, now) > 90);
+    (!!telemetry?.network &&
+      age(telemetry.network.observedAt, now) > offlineAfter);
   const vpnStale =
-    stale || (!!telemetry?.vpn && age(telemetry.vpn.observedAt, now) > 90);
+    stale ||
+    (!!telemetry?.vpn && age(telemetry.vpn.observedAt, now) > offlineAfter);
   const memory =
     hardware?.memory ??
     (resources
@@ -197,8 +201,8 @@ export function MachineResources({
             (!!temperature &&
               age(temperature.observedAt, now) >
                 (temperature.source === "macmon"
-                  ? 90
-                  : (telemetry.slowIntervalSeconds ?? 300) + 90))
+                  ? offlineAfter
+                  : (telemetry.slowIntervalSeconds ?? 300) + offlineAfter))
           }
           help={
             <>
@@ -314,7 +318,7 @@ export function MachineResources({
           stale={
             stale ||
             age(telemetry.diskObservedAt ?? telemetry.observedAt, now) >
-              (telemetry.slowIntervalSeconds ?? 30) + 90
+              (telemetry.slowIntervalSeconds ?? interval) + offlineAfter
           }
           help={
             <>
@@ -322,7 +326,7 @@ export function MachineResources({
                 采集器用户主目录所在文件系统，非全部磁盘。占用条为总量减可用量。
               </p>
               <p>
-                {telemetry.slowIntervalSeconds ?? 30} 秒采样 ·{" "}
+                {telemetry.slowIntervalSeconds ?? interval} 秒采样 ·{" "}
                 {stamp(telemetry.diskObservedAt ?? telemetry.observedAt)}
               </p>
             </>
@@ -358,10 +362,11 @@ export function MachineResources({
           }
           stale={
             stale ||
-            (!!traffic && age(traffic.observedAt, now) > 90) ||
+            (!!traffic && age(traffic.observedAt, now) > offlineAfter) ||
             (!!telemetry.network &&
-              age(telemetry.network.observedAt, now) > 90) ||
-            (!!telemetry.vpn && age(telemetry.vpn.observedAt, now) > 90)
+              age(telemetry.network.observedAt, now) > offlineAfter) ||
+            (!!telemetry.vpn &&
+              age(telemetry.vpn.observedAt, now) > offlineAfter)
           }
           helpLabel="环境状态说明"
           help={
@@ -448,7 +453,7 @@ export function MachineResources({
         </CardHelp>
         {!telemetry.ports.length && <span>未配置关注端口</span>}
         {telemetry.ports.map((port) => {
-          const old = stale || age(port.checkedAt, now) > 90;
+          const old = stale || age(port.checkedAt, now) > offlineAfter;
           const label = {
             open: "可连接",
             closed: "未监听",

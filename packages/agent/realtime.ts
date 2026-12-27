@@ -494,6 +494,7 @@ export async function realtimeWatch(config: AgentConfig, signal: AbortSignal) {
           Authorization: `Bearer ${config.token}`,
           "X-Eagle-Machine": config.machineId,
           "X-Eagle-Realtime-Format": "styled-text-v1",
+          "X-Eagle-Realtime-Keepalive": "protocol",
         },
         handshakeTimeout: 10000,
         maxPayload: 262144,
@@ -529,8 +530,7 @@ export async function realtimeWatch(config: AgentConfig, signal: AbortSignal) {
         if (Date.now() - lastMessage > 90000) {
           bridge.close();
           ws.terminate();
-        } else if (ws.readyState === WebSocket.OPEN)
-          ws.send(JSON.stringify({ type: "ping" }));
+        } else if (ws.readyState === WebSocket.OPEN) ws.ping();
       }, 60000);
       const stop = () => {
         bridge.close();
@@ -538,9 +538,12 @@ export async function realtimeWatch(config: AgentConfig, signal: AbortSignal) {
       };
       signal.addEventListener("abort", stop, { once: true });
       ws.on("open", () => {
-        ws.send(JSON.stringify({ type: "ping" }));
+        ws.ping();
         retry = 1000;
         console.log(JSON.stringify({ event: "realtime_connected" }));
+      });
+      ws.on("pong", () => {
+        lastMessage = Date.now();
       });
       ws.on("message", (data) => {
         lastMessage = Date.now();

@@ -1,10 +1,21 @@
 import {
   type Evidence,
+  type MachineView,
   type Pane,
   type Report,
   STATE_LABEL,
   type State,
 } from "./schema.ts";
+
+export function machineThresholds(machine: Pick<MachineView, "report">) {
+  const interval =
+    machine.report.machine.telemetry?.sampleIntervalSeconds ?? 30;
+  return {
+    interval,
+    offlineAfter: Math.max(90, interval * 3),
+    staleAfter: Math.max(300, interval * 5),
+  };
+}
 
 export function assessPane(
   pane: Pane,

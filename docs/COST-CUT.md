@@ -253,3 +253,42 @@ of which 0.3M is billable. That is roughly **$0.05 a month** against the $38.70
 baseline, a 99.9% reduction, and no single remaining line item is worth another agent
 release. P3 (report cadence 30 s → 60 s) would only move the request line from $0.05
 to $0.
+
+## Round 2 — account-wide DO quota, CPU, logs and hibernation guard (2026-12-27)
+
+At ~6.8 permanently connected machines, `MachineState` reached 525.6k billed DO
+requests in 17.25 days (~914k/month, 84.5% of the account total, pushing the account
+to 1.08M / 1M included), 2.09M ms Workers CPU (~5.1 ms/req), and 408k / 738.5 MB
+Observability logs in 7 days.
+
+### Stage 1 — Worker, DO, web and guardrails (zero agent upgrade)
+
+- Observability: disabled automatic `invocationLogs` while keeping
+  `headSamplingRate: 1` for explicit `console.error` failures (`cloudflare.config.ts`).
+- WebSocket hibernation & alarms: registered `setWebSocketAutoResponse` for
+  `{"type":"ping"}` → `{"type":"pong"}`, checked `getWebSocketAutoResponseTimestamp`,
+  extended agent WS lease from 15 min to 24 h, and stopped periodic 90 s alarms when
+  no viewer is connected (idle alarm now wakes only for 24 h lease expiry; viewer or
+  agent connect prunes stale sockets on demand).
+- RPC & CPU reduction: merged `/api/v1/overview` reads into single `MachineDirectory.snapshot`
+  (5 → 1 RPC) and `MachineState.overviewEntry` (2N → N RPC), replaced `localeCompare`
+  in `canonical()` with ASCII comparison, removed retired `DROP TABLE` / `kv.delete`
+  DDL from cold-wake constructors, skipped redundant `changesBetween()` diffs when
+  `spaces` are unchanged, and pruned `receipts` beyond the latest 1,000 rows.
+- Frontend polling: relaxed overview polling from 5 s to 30 s (paused while viewing
+  `/connect` or an open workspace) and viewer WS pings from 5 s to 30 s.
+- Regression protection: added static hibernation guardrails (`tests/hibernation-guard.test.ts`)
+  blocking timers, raw `socket.accept()`, and outbound `fetch()` inside DO classes,
+  plus Miniflare eviction and alarm-scheduling regression tests.
+
+### Stage 2A — 120 s report cadence and protocol-level keepalive (`@nocoo/eagle-agent@1.3.0`)
+
+- Contracts & UI: widened `sampleIntervalSeconds` to `30..600` (accepting existing
+  1.2.0 `30` s agents and new `120` s agents) and scaled UI offline/stale thresholds
+  via `machineThresholds()` (`max(90, 3×interval)` / `max(300, 5×interval)`).
+- Agent 1.3.0: defaulted `intervalSeconds` to `120`, negotiated
+  `X-Eagle-Realtime-Keepalive: protocol`, and switched bridge heartbeats to RFC 6455
+  `ws.ping()` frames (zero DO wake-ups and zero billed message requests).
+- Rollout order: deploy Worker first (fully compatible with installed 1.2.0 agents),
+  then publish `@nocoo/eagle-agent@1.3.0`, update `config.publishedAgentVersion` and
+  onboarding default, and roll agents over to 120 s.

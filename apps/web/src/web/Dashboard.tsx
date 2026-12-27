@@ -31,6 +31,7 @@ import {
 import { type CSSProperties, useState } from "react";
 import {
   assessPane,
+  machineThresholds,
   summarize,
 } from "../../../../packages/contracts/src/assessment.ts";
 import {
@@ -111,8 +112,9 @@ export function Status({ state }: { state: State }) {
   );
 }
 export function machineConnection(machine: MachineView, now: string) {
-  if (age(machine.lastSeen, now) > 90) return "offline";
-  if (age(machine.report.capturedAt, now) > 300) return "stale";
+  const { offlineAfter, staleAfter } = machineThresholds(machine);
+  if (age(machine.lastSeen, now) > offlineAfter) return "offline";
+  if (age(machine.report.capturedAt, now) > staleAfter) return "stale";
   return "online";
 }
 export function isStale(machine: MachineView, now: string) {
@@ -558,7 +560,9 @@ export function Dashboard({
       spaces.filter((s) => s.state === state).length,
     ]),
   ) as Record<State, number>;
-  const online = machines.filter((m) => age(m.lastSeen, now) <= 90).length;
+  const online = machines.filter(
+    (m) => age(m.lastSeen, now) <= machineThresholds(m).offlineAfter,
+  ).length;
   const paneCount = spaces.reduce((n, s) => n + s.panes.length, 0);
   const filtered = spaces.filter(
     (s) =>
@@ -669,11 +673,14 @@ export function Dashboard({
           <div className="fleet-grid">
             {machines.map((machine) => {
               const group = spaces.filter((s) => s.machine.id === machine.id);
+              const { offlineAfter } = machineThresholds(machine);
               const stale = isStale(machine, now);
               const telemetry = machine.report.machine.telemetry;
               const resource = telemetry?.resources;
               const resourceStale =
-                stale || !telemetry || age(telemetry.observedAt, now) > 90;
+                stale ||
+                !telemetry ||
+                age(telemetry.observedAt, now) > offlineAfter;
               const metrics = [
                 {
                   label: "CPU",
@@ -718,7 +725,7 @@ export function Dashboard({
                       </p>
                     </div>
                     <Badge tone={stale ? "warning" : "success"} dot>
-                      {age(machine.lastSeen, now) > 90
+                      {age(machine.lastSeen, now) > offlineAfter
                         ? "心跳过期"
                         : stale
                           ? "采集过期"

@@ -46,6 +46,7 @@ const ConnectionObservation = z.strictObject({
   ]),
   observedAt: timestamp,
 });
+export const SampleIntervalSchema = z.number().int().min(30).max(600);
 export const SlowIntervalSchema = z
   .number()
   .int()
@@ -53,7 +54,7 @@ export const SlowIntervalSchema = z
   .max(3600)
   .default(300);
 export const MachineTelemetrySchema = z.strictObject({
-  sampleIntervalSeconds: z.literal(30).optional(),
+  sampleIntervalSeconds: SampleIntervalSchema.optional(),
   slowIntervalSeconds: SlowIntervalSchema.removeDefault().optional(),
   diskObservedAt: timestamp.optional(),
   network: ConnectionObservation.optional(),

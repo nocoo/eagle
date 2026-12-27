@@ -43,8 +43,9 @@
           "type": "object",
           "properties": {
             "sampleIntervalSeconds": {
-              "type": "number",
-              "const": 30
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 600
             },
             "slowIntervalSeconds": {
               "type": "integer",

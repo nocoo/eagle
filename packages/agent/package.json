@@ -1,6 +1,6 @@
 {
   "name": "@nocoo/eagle-agent",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Report all local Herdr spaces and machine resources to Eagle",
   "type": "module",
   "license": "UNLICENSED",

@@ -404,6 +404,7 @@ export async function collect(config: AgentConfig): Promise<Report> {
     config.watchPorts,
     config.slowIntervalSeconds,
     previous?.machine.telemetry,
+    config.intervalSeconds ?? 120,
   );
   if (!telemetry.resources)
     warnings.push("机器资源采集失败，端口检查结果仍保留");

@@ -15,6 +15,7 @@ import {
   type MachineTelemetry,
   MachineTelemetrySchema,
   type PortCheck,
+  SampleIntervalSchema,
   SlowIntervalSchema,
   WatchPortsSchema,
 } from "../contracts/src/schema.ts";
@@ -135,9 +136,11 @@ export function createTelemetrySampler(source: Probes = probes) {
     watchPorts: unknown = [],
     interval: number = 300,
     previous?: MachineTelemetry,
+    sampleInterval: number = 120,
   ): Promise<MachineTelemetry> => {
     const targets = WatchPortsSchema.parse(watchPorts);
     const slowIntervalSeconds = SlowIntervalSchema.parse(interval);
+    const sampleIntervalSeconds = SampleIntervalSchema.parse(sampleInterval);
     if (pending) return pending;
     pending = (async () => {
       if (!slow && previous?.diskObservedAt && previous.temperature)
@@ -175,7 +178,7 @@ export function createTelemetrySampler(source: Probes = probes) {
       const { cpuTemperature, ...hardwareMetrics } = hardware ?? {};
       return MachineTelemetrySchema.parse({
         observedAt,
-        sampleIntervalSeconds: 30,
+        sampleIntervalSeconds,
         slowIntervalSeconds,
         diskObservedAt: slow?.observedAt,
         temperature: hardware

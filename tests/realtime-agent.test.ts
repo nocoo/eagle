@@ -5,7 +5,12 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { LiveBridge, redactScreen } from "../packages/agent/realtime.ts";
+import { WebSocketServer } from "ws";
+import {
+  LiveBridge,
+  realtimeWatch,
+  redactScreen,
+} from "../packages/agent/realtime.ts";
 import { submitTerminalInput } from "../packages/agent/terminal-input.ts";
 import { InputSchema } from "../packages/contracts/src/realtime.ts";
 
@@ -526,5 +531,53 @@ test("native input binds the terminal before paste/keys, confirms only submissio
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((r) => server.close(() => r()));
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("realtimeWatch negotiates protocol keepalive and sends RFC 6455 ping frames", async () => {
+  const wss = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await new Promise<void>((resolve) => wss.once("listening", resolve));
+  const address = wss.address();
+  assert(address && typeof address !== "string");
+  let keepaliveHeader: string | undefined;
+  let protocolPings = 0;
+  const appMessages: string[] = [];
+  const pingReceived = new Promise<void>((resolve) => {
+    wss.on("connection", (ws, req) => {
+      keepaliveHeader = req.headers["x-eagle-realtime-keepalive"] as
+        string | undefined;
+      ws.on("ping", () => {
+        protocolPings++;
+        resolve();
+      });
+      ws.on("message", (data) => {
+        appMessages.push(String(data));
+      });
+    });
+  });
+  const abort = new AbortController();
+  const watchPromise = realtimeWatch(
+    {
+      url: `http://127.0.0.1:${address.port}`,
+      token: "t".repeat(32),
+      machineId: "mac-proto",
+      machineName: "Mac Proto",
+    },
+    abort.signal,
+  );
+  try {
+    await Promise.race([
+      pingReceived,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("protocol ping timeout")), 2000),
+      ),
+    ]);
+    assert.equal(keepaliveHeader, "protocol");
+    assert.equal(protocolPings, 1);
+    assert.deepEqual(appMessages, []);
+  } finally {
+    abort.abort();
+    await watchPromise;
+    await new Promise<void>((resolve) => wss.close(() => resolve()));
   }
 });

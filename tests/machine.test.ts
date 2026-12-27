@@ -99,7 +99,11 @@ test("slow probes are cached with their original timestamps, configurable, and s
   });
   const cached = await restarted([], 300, second);
   assert.equal(cached.diskObservedAt, second.diskObservedAt);
+  assert.equal(cached.sampleIntervalSeconds, 120);
+  const custom = await restarted([], 300, second, 180);
+  assert.equal(custom.sampleIntervalSeconds, 180);
   await assert.rejects(sample([], 1));
+  await assert.rejects(sample([], 300, undefined, 15));
 });
 
 test("missing optional hardware does not break sampling or revive cached macmon readings", async () => {

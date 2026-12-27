@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  SampleIntervalSchema,
   SlowIntervalSchema,
   WatchPortsSchema,
 } from "../contracts/src/schema.ts";
@@ -11,7 +12,7 @@ const ConfigSchema = z.object({
   token: z.string().min(32),
   machineId: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/),
   machineName: z.string().min(1),
-  intervalSeconds: z.literal(30).default(30),
+  intervalSeconds: SampleIntervalSchema.default(120),
   slowIntervalSeconds: SlowIntervalSchema,
   codexDir: z.string().optional(),
   spoolDir: z.string().optional(),

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { summarize } from "../packages/contracts/src/assessment.ts";
+import {
+  machineThresholds,
+  summarize,
+} from "../packages/contracts/src/assessment.ts";
 import {
   parseTerminalScreen,
   restyleRedactedText,
@@ -97,4 +100,25 @@ test("terminal links trim unmatched trailing braces", () => {
     parts.find((part) => part.href)?.href,
     "https://example.test/foo",
   );
+});
+
+test("machineThresholds scales offline and stale windows with sampleIntervalSeconds", () => {
+  const base = report();
+  assert.deepEqual(machineThresholds({ report: base }), {
+    interval: 30,
+    offlineAfter: 90,
+    staleAfter: 300,
+  });
+  const slow = report();
+  slow.machine.telemetry = {
+    observedAt: slow.capturedAt,
+    sampleIntervalSeconds: 120,
+    resources: null,
+    ports: [],
+  };
+  assert.deepEqual(machineThresholds({ report: slow }), {
+    interval: 120,
+    offlineAfter: 360,
+    staleAfter: 600,
+  });
 });

@@ -60,7 +60,7 @@ eagle-agent upload /private/path/report.json
 eagle-agent heartbeat
 ```
 
-`once` collects all running Herdr sessions and sends a complete snapshot. `watch` repeats every 30 seconds by default. Set up a user launchd or systemd service to keep it running across restarts, with the correct absolute executable paths and PATH for Node and Herdr. Do not run overlapping collectors for one configuration.
+`once` collects all running Herdr sessions and sends a complete snapshot. `watch` repeats every 120 seconds by default (`intervalSeconds`, range 30–600). Set up a user launchd or systemd service to keep it running across restarts, with the correct absolute executable paths and PATH for Node and Herdr. Do not run overlapping collectors for one configuration.
 
 The machine's Durable Object maintains current state. Unacknowledged reports remain in a private local spool; retries preserve their IDs. Older reports cannot roll back current state. Eagle keeps no database and no scheduled job; only the latest snapshot is retained.
 
@@ -70,10 +70,9 @@ Detailed configuration and reporting contract: https://github.com/nocoo/eagle/bl
 
 ## Environment resources
 
-Agent 0.8.0 adds 30-second CPU/load/memory and OS network/VPN samples,
+Agent 0.8.0 adds CPU/load/memory and OS network/VPN samples,
 with configurable disk/temperature sampling (`slowIntervalSeconds`, default 300,
-range 60–3600). `intervalSeconds` must be 30; update any previous custom value
-explicitly before upgrading. Cached slow observations keep their original times.
+range 60–3600). `intervalSeconds` defaults to 120 (range 30–600). Cached slow observations keep their original times.
 Agent 0.8.1 reads macOS hardware through optional unprivileged
 macmon. A
 `tun`/`utun` interface alone never proves VPN connectivity. No addresses,
