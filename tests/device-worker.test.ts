@@ -178,13 +178,57 @@ test("the standalone deployment builds only device code and binds only its two S
 test("standalone health reports the product version and exact supplied revision without legacy bindings", async () => {
   const response = await mf.dispatchFetch(`${origin}/api/live`);
   assert.equal(response.status, 200);
+  assert.equal(
+    response.headers.get("content-type"),
+    "application/json; charset=utf-8",
+  );
   assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-robots-tag"), "noindex");
   assert.deepEqual(await response.json(), {
     status: "ok",
     service: "eagle-devices",
     version: JSON.parse(readFileSync("package.json", "utf8")).version,
     revision,
+    checks: { bindings: "ok" },
   });
+});
+
+test("standalone health returns 503 down when DO bindings are missing", async () => {
+  const missingMf = new Miniflare(
+    convertV4MiniflareOptions({
+      workers: [
+        {
+          name: "eagle-devices-missing-do",
+          scriptPath: bundlePath,
+          modules: true,
+          compatibilityDate: workerConfig.compatibilityDate,
+          compatibilityFlags: workerConfig.compatibilityFlags,
+          bindings: { BUILD_REVISION: revision },
+        },
+      ],
+    }),
+  );
+  try {
+    const response = await missingMf.dispatchFetch(`${origin}/api/live`);
+    assert.equal(response.status, 503);
+    assert.equal(
+      response.headers.get("content-type"),
+      "application/json; charset=utf-8",
+    );
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+    assert.deepEqual(await response.json(), {
+      status: "down",
+      service: "eagle-devices",
+      version: JSON.parse(readFileSync("package.json", "utf8")).version,
+      revision,
+      checks: { bindings: "error" },
+    });
+  } finally {
+    await missingMf.dispose();
+  }
 });
 
 test("standalone health rejects every method except GET", async () => {

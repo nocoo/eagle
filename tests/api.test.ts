@@ -435,9 +435,16 @@ test("local viewing needs no token but a local hostname never bypasses productio
 test("public health identifies the deployed revision without exposing inventory", async () => {
   const response = await request("/api/live", undefined, "");
   assert.equal(response.status, 200);
+  assert.equal(
+    response.headers.get("content-type"),
+    "application/json; charset=utf-8",
+  );
   assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-robots-tag"), "noindex");
   const result = (await response.json()) as Record<string, unknown>;
   assert.equal(result.status, "ok");
+  assert.deepEqual(result.checks, { bindings: "ok" });
   assert.equal(result.stateStore, "durable-objects");
   assert.equal(result.historyWrites, false);
   assert.equal(
@@ -451,6 +458,41 @@ test("public health identifies the deployed revision without exposing inventory"
     latest: "1.2.3",
     releaseUrl: "https://github.com/example/eagle/releases/latest",
   });
+});
+
+test("public health returns 503 down when DO bindings are missing", async () => {
+  const missingMf = new Miniflare(
+    convertV4MiniflareOptions({
+      workers: [
+        {
+          name: "eagle-missing-do",
+          scriptPath: resolve(".local/test-worker/index.js"),
+          modules: true,
+          compatibilityDate: "2026-04-01",
+          compatibilityFlags: ["nodejs_compat"],
+          bindings: { BUILD_REVISION: "test-build-sha" },
+        },
+      ],
+    }),
+  );
+  try {
+    const response = await missingMf.dispatchFetch(
+      "https://eagle.example.com/api/live",
+    );
+    assert.equal(response.status, 503);
+    assert.equal(
+      response.headers.get("content-type"),
+      "application/json; charset=utf-8",
+    );
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+    const result = (await response.json()) as Record<string, unknown>;
+    assert.equal(result.status, "down");
+    assert.deepEqual(result.checks, { bindings: "error" });
+  } finally {
+    await missingMf.dispose();
+  }
 });
 
 test("an ordinary heartbeat and old retry cannot clear a collector failure warning", async () => {

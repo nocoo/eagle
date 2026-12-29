@@ -20,12 +20,31 @@ export default {
         response.headers.set("Allow", "GET");
         return response;
       }
-      return deviceJSON({
-        status: "ok",
-        service: "eagle-devices",
-        version: pkg.version,
-        revision: env.BUILD_REVISION,
-      });
+      const missing: string[] = [];
+      if (!env.DEVICE_REGISTRY) missing.push("DEVICE_REGISTRY");
+      if (!env.DEVICE_EXECUTION) missing.push("DEVICE_EXECUTION");
+      const healthy = missing.length === 0;
+      if (!healthy) {
+        console.error("live_check_missing_binding", missing.join(","));
+      }
+      return new Response(
+        JSON.stringify({
+          status: healthy ? "ok" : "down",
+          service: "eagle-devices",
+          version: pkg.version,
+          revision: env.BUILD_REVISION,
+          checks: { bindings: healthy ? "ok" : "error" },
+        }),
+        {
+          status: healthy ? 200 : 503,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Robots-Tag": "noindex",
+          },
+        },
+      );
     }
     if (path === DEVICE_PREFIX || path.startsWith(`${DEVICE_PREFIX}/`)) {
       if (!env.DEVICE_REGISTRY)

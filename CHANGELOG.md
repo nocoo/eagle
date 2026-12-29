@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.15.5 — 2026-12-29
+
+- Align `/api/live` on `eagle` and `eagle-devices` Workers with `system1-live` B4 (Durable Object binding presence check without invoking DO stubs, `503` `status: "down"` with `checks: { bindings }` and `console.error` on missing bindings, `application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`).
+
 ## v0.15.4 — 2026-12-20
 
 - Upgrade `@nocoo/basalt` to `^3.7.0`, remove the `[data-slot="sheet-close"]` CSS hide hack, add `count` to `SidebarPartition`, and migrate sidebar rows to structured `SidebarItem` with built-in status dots.

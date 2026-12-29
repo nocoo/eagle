@@ -225,26 +225,45 @@ async function route(request: Request, env: Env): Promise<Response> {
   )
     throw new HttpError(403, "Origin not allowed");
   if (path === "/api/live" && request.method === "GET") {
-    return json({
-      status: "ok",
-      service: "eagle",
-      version: pkg.version,
-      schemaVersion: 1,
-      revision: env.BUILD_REVISION,
-      stateStore: "durable-objects",
-      historyWrites: false,
-      // The macOS app ships on its own cadence, so it asks which app version is published.
-      ...(env.MACOS_VERSION === undefined
-        ? {}
-        : {
-            macos: {
-              latest: env.MACOS_VERSION,
-              ...(env.MACOS_RELEASE_URL === undefined
-                ? {}
-                : { releaseUrl: env.MACOS_RELEASE_URL }),
-            },
-          }),
-    });
+    const missing: string[] = [];
+    if (!env.MACHINES) missing.push("MACHINES");
+    if (!env.DIRECTORY) missing.push("DIRECTORY");
+    const healthy = missing.length === 0;
+    if (!healthy) {
+      console.error("live_check_missing_binding", missing.join(","));
+    }
+    return new Response(
+      JSON.stringify({
+        status: healthy ? "ok" : "down",
+        service: "eagle",
+        version: pkg.version,
+        schemaVersion: 1,
+        revision: env.BUILD_REVISION,
+        checks: { bindings: healthy ? "ok" : "error" },
+        stateStore: "durable-objects",
+        historyWrites: false,
+        // The macOS app ships on its own cadence, so it asks which app version is published.
+        ...(env.MACOS_VERSION === undefined
+          ? {}
+          : {
+              macos: {
+                latest: env.MACOS_VERSION,
+                ...(env.MACOS_RELEASE_URL === undefined
+                  ? {}
+                  : { releaseUrl: env.MACOS_RELEASE_URL }),
+              },
+            }),
+      }),
+      {
+        status: healthy ? 200 : 503,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Robots-Tag": "noindex",
+        },
+      },
+    );
   }
   if (path === "/api/v1/reports" || path === "/api/v1/heartbeat") {
     if (request.method !== "POST")

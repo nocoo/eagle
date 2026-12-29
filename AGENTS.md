@@ -27,7 +27,7 @@ Docs: [README](README.md) · [Deployment](docs/DEPLOYMENT.md) · [Agent](docs/AG
 - Update Bots docs with code; [PROTOCOL](docs/bots/PROTOCOL.md) v1 is additive, `fixtures/bots-protocol/` normative, new features flagged.
 - Bots crossings log layer + `trace`; only innermost failure logs `error`, asserted by tests ([OBSERVABILITY](docs/bots/OBSERVABILITY.md)).
 - Drive Bots evals via `eagle-dev` (`~/.config/eagle-dev/token`) after trigger/tool edits; keep permission tests in `apps/bots/test`.
-- CD ([pipeline.yml](.github/workflows/pipeline.yml)) deploys Worker on `main` after `Z1` reusing `B1` `cf-output` (`cf deploy --prebuilt`) + `/api/live`.
+- CD ([pipeline.yml](.github/workflows/pipeline.yml)) deploys Worker on `main` after `Z1` reusing `B1` `cf-output` (`cf deploy --prebuilt`) + `/api/live`. Both `eagle` and `eagle-devices` `/api/live` follow `system1-live` B4 (DO binding presence only, zero DO stub calls, `!env.<DO>` -> 503 `down` + `checks.bindings`, `application/json; charset=utf-8`, `no-store`, `nosniff`, `noindex`).
 
 ## Quality Exceptions
 
