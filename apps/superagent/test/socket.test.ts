@@ -320,12 +320,43 @@ test("a binary frame is refused and a burst past the queue limit closes the sock
     peer = await client(service.port);
     await peer.authenticate(token);
     const burst = once(peer.socket, "close");
+    const rawSocket = (peer.socket as unknown as { _socket?: { cork(): void; uncork(): void } })
+      ._socket;
+    rawSocket?.cork();
     for (let index = 0; index < 40; index += 1) {
       peer.socket.send(
         JSON.stringify({ type: "state", id: `cmd_burst_${String(index).padStart(4, "0")}` }),
       );
     }
+    rawSocket?.uncork();
     assert.equal((await burst)[0], 1008);
+  } finally {
+    peer?.socket.close();
+    await service.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("proactive and analysis commands return invalid_command when unconfigured", async () => {
+  const root = await mkdtemp(join(tmpdir(), "superagent-analysis-unconfigured-"));
+  const service = await startService({ root, port: 0 });
+  let peer: Awaited<ReturnType<typeof client>> | undefined;
+  try {
+    peer = await client(service.port);
+    await peer.authenticate((await readFile(join(root, "token"), "utf8")).trim());
+    for (const [type, payload] of [
+      ["attention", {}],
+      ["attention-ack", { itemId: "att_missing" }],
+      ["manage-mode", {}],
+      ["suggestion-list", {}],
+      ["suggestion-ack", { suggestionId: "sug_missing", verdict: "approve" }],
+      ["decision-list", {}],
+      ["analyze", {}],
+    ] as const) {
+      const reply = await peer.call(type, payload);
+      assert.equal(reply.type, "error");
+      assert.equal(reply.code, "invalid_command");
+    }
   } finally {
     peer?.socket.close();
     await service.close();
