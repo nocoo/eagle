@@ -18,7 +18,16 @@ bun run build
 
 echo "pre-push: superagent checks"
 npm --prefix apps/superagent run check
-(cd apps/superagent-macos && ./Scripts/coverage.sh)
+if [ -d apps/superagent-macos ]; then
+  if [ -d /Applications/Xcode.app/Contents/Developer ]; then
+    export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+  fi
+  if command -v swift >/dev/null 2>&1; then
+    (cd apps/superagent-macos && ./Scripts/coverage.sh)
+  else
+    echo "pre-push: swift not installed, skipping superagent-macos coverage" >&2
+  fi
+fi
 
 echo "pre-push: browser automation"
 npm run test:browser
