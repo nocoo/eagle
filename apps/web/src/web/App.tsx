@@ -5,6 +5,7 @@ import {
   LayerCard,
   SegmentControl,
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetTitle,
@@ -248,15 +249,8 @@ function SpaceDetail({
         />
         {actions}
       </header>
-      <div
-        inert={obscured}
-        className={
-          realtime
-            ? "space-detail-body space-detail-live"
-            : "space-detail-body space-detail-current"
-        }
-      >
-        {realtime ? (
+      {realtime ? (
+        <div inert={obscured} className="space-detail-body space-detail-live">
           <Realtime
             view={realtimeView}
             statusTarget={statusTarget}
@@ -267,128 +261,131 @@ function SpaceDetail({
             onPaneChange={selectLivePane}
             onObservedAt={observeRealtime}
           />
-        ) : (
-          <>
-            <LayerCard
-              className="current-task-snapshot"
-              aria-label="当前任务快照"
-            >
-              <div>
-                <p>
-                  快照采集{" "}
-                  <time dateTime={machine.report.capturedAt}>
-                    {time(machine.report.capturedAt)} {zone}
-                  </time>
-                </p>
-                <p className="text-basalt-sm text-basalt-muted-foreground">
-                  仅打开或手动刷新时更新，不持续刷新任务内容。
-                  {current.readAt && ` 本次读取 ${time(current.readAt)}`}
-                </p>
-                {lastRealtimeAt.current &&
-                  Date.parse(machine.report.capturedAt) <
-                    Date.parse(lastRealtimeAt.current) && (
-                    <p className="text-basalt-sm text-basalt-muted-foreground">
-                      快照早于最近实时画面，可能尚未包含新任务；任务摘要并非终端逐帧内容。
-                    </p>
-                  )}
-                {space.availability === "unavailable" && (
-                  <p role="status">工作区当前不可用，展示最后采集快照。</p>
-                )}
-                {(current.busy || current.error) && (
-                  <p role="status">
-                    {current.busy ? "正在读取最新已上报快照…" : current.error}
+        </div>
+      ) : (
+        <SheetBody
+          inert={obscured}
+          className="space-detail-body space-detail-current"
+        >
+          <LayerCard
+            className="current-task-snapshot"
+            aria-label="当前任务快照"
+          >
+            <div>
+              <p>
+                快照采集{" "}
+                <time dateTime={machine.report.capturedAt}>
+                  {time(machine.report.capturedAt)} {zone}
+                </time>
+              </p>
+              <p className="text-basalt-sm text-basalt-muted-foreground">
+                仅打开或手动刷新时更新，不持续刷新任务内容。
+                {current.readAt && ` 本次读取 ${time(current.readAt)}`}
+              </p>
+              {lastRealtimeAt.current &&
+                Date.parse(machine.report.capturedAt) <
+                  Date.parse(lastRealtimeAt.current) && (
+                  <p className="text-basalt-sm text-basalt-muted-foreground">
+                    快照早于最近实时画面，可能尚未包含新任务；任务摘要并非终端逐帧内容。
                   </p>
                 )}
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={current.busy}
-                onClick={current.refresh}
-                aria-label="刷新当前任务"
-              >
-                <RefreshCw size={14} />
-                刷新
-              </Button>
-            </LayerCard>
-            {current.space ? (
-              <SectionRule title="终端布局" hint="点击卡片打开对应实时终端">
-                <LayerCard className="space-topology-card">
-                  <Topology
-                    space={space}
-                    at={machine.report.capturedAt}
-                    onPane={(p) => {
-                      setPaneId(p.id);
-                      setRealtime(true);
-                    }}
-                    paneActionLabel="实时终端"
-                    selectedPane={pane?.id}
-                  />
+              {space.availability === "unavailable" && (
+                <p role="status">工作区当前不可用，展示最后采集快照。</p>
+              )}
+              {(current.busy || current.error) && (
+                <p role="status">
+                  {current.busy ? "正在读取最新已上报快照…" : current.error}
+                </p>
+              )}
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={current.busy}
+              onClick={current.refresh}
+              aria-label="刷新当前任务"
+            >
+              <RefreshCw size={14} />
+              刷新
+            </Button>
+          </LayerCard>
+          {current.space ? (
+            <SectionRule title="终端布局" hint="点击卡片打开对应实时终端">
+              <LayerCard className="space-topology-card">
+                <Topology
+                  space={space}
+                  at={machine.report.capturedAt}
+                  onPane={(p) => {
+                    setPaneId(p.id);
+                    setRealtime(true);
+                  }}
+                  paneActionLabel="实时终端"
+                  selectedPane={pane?.id}
+                />
+              </LayerCard>
+            </SectionRule>
+          ) : (
+            <p role="status">该机器或工作区已不在最新快照中。</p>
+          )}
+          {current.space && !pane && paneId && (
+            <p role="status">所选终端尚未出现在采集快照中；请稍后刷新。</p>
+          )}
+          {pane && assessment && (current.readAt || current.error) && (
+            <>
+              <SectionRule title={`${pane.agent || "终端"} · ${pane.id}`}>
+                <LayerCard>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Status state={assessment.state} />
+                    <span className="text-basalt-sm text-basalt-muted-foreground">
+                      Herdr 弱提示：{pane.hint}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-basalt-base font-medium">
+                    {pane.task.title}
+                  </h3>
+                  <p className="mt-2 text-basalt-base text-basalt-muted-foreground">
+                    {assessment.reason}
+                  </p>
                 </LayerCard>
               </SectionRule>
-            ) : (
-              <p role="status">该机器或工作区已不在最新快照中。</p>
-            )}
-            {current.space && !pane && paneId && (
-              <p role="status">所选终端尚未出现在采集快照中；请稍后刷新。</p>
-            )}
-            {pane && assessment && (current.readAt || current.error) && (
-              <>
-                <SectionRule title={`${pane.agent || "终端"} · ${pane.id}`}>
-                  <LayerCard>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Status state={assessment.state} />
-                      <span className="text-basalt-sm text-basalt-muted-foreground">
-                        Herdr 弱提示：{pane.hint}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-basalt-base font-medium">
-                      {pane.task.title}
-                    </h3>
-                    <p className="mt-2 text-basalt-base text-basalt-muted-foreground">
-                      {assessment.reason}
+              <SectionRule
+                title="判断依据"
+                hint="来源、时间、任务与 revision 一起核对。"
+              >
+                <div className="space-y-3">
+                  {pane.evidence.length ? (
+                    pane.evidence.map((e) => (
+                      <LayerCard
+                        key={`${e.kind}-${e.source}-${e.observedAt}-${e.taskId}`}
+                      >
+                        <div className="flex flex-wrap justify-between gap-2 text-basalt-sm">
+                          <Badge variant="outline">
+                            {e.kind} · {e.status}
+                          </Badge>
+                          <span className="text-basalt-muted-foreground">
+                            {time(e.observedAt)}
+                          </span>
+                        </div>
+                        <p className="mt-3 whitespace-pre-wrap break-words text-basalt-base">
+                          {e.summary}
+                        </p>
+                        <p className="mt-2 break-all text-basalt-sm text-basalt-muted-foreground">
+                          {e.source}
+                          {e.revision ? ` · ${e.revision.slice(0, 12)}` : ""}
+                        </p>
+                      </LayerCard>
+                    ))
+                  ) : (
+                    <p className="text-basalt-base text-basalt-muted-foreground">
+                      尚无可靠证据。Pane 状态不能证明任务完成。
                     </p>
-                  </LayerCard>
-                </SectionRule>
-                <SectionRule
-                  title="判断依据"
-                  hint="来源、时间、任务与 revision 一起核对。"
-                >
-                  <div className="space-y-3">
-                    {pane.evidence.length ? (
-                      pane.evidence.map((e) => (
-                        <LayerCard
-                          key={`${e.kind}-${e.source}-${e.observedAt}-${e.taskId}`}
-                        >
-                          <div className="flex flex-wrap justify-between gap-2 text-basalt-sm">
-                            <Badge variant="outline">
-                              {e.kind} · {e.status}
-                            </Badge>
-                            <span className="text-basalt-muted-foreground">
-                              {time(e.observedAt)}
-                            </span>
-                          </div>
-                          <p className="mt-3 whitespace-pre-wrap break-words text-basalt-base">
-                            {e.summary}
-                          </p>
-                          <p className="mt-2 break-all text-basalt-sm text-basalt-muted-foreground">
-                            {e.source}
-                            {e.revision ? ` · ${e.revision.slice(0, 12)}` : ""}
-                          </p>
-                        </LayerCard>
-                      ))
-                    ) : (
-                      <p className="text-basalt-base text-basalt-muted-foreground">
-                        尚无可靠证据。Pane 状态不能证明任务完成。
-                      </p>
-                    )}
-                  </div>
-                </SectionRule>
-              </>
-            )}
-          </>
-        )}
-      </div>
+                  )}
+                </div>
+              </SectionRule>
+            </>
+          )}
+        </SheetBody>
+      )}
     </>
   );
 }
@@ -410,7 +407,11 @@ function AppSidebar({
 }) {
   const { railCollapsed } = useSidebar();
   return (
-    <Sidebar id="eagle-navigation" aria-label="侧栏" resizable={!onDismiss}>
+    <Sidebar
+      id={onDismiss ? undefined : "eagle-navigation"}
+      aria-label="侧栏"
+      resizable={!onDismiss}
+    >
       <SidebarHeader>
         <SidebarBrand
           logo={
@@ -534,6 +535,7 @@ export function App() {
   }, [data, machineId, page]);
   useLayoutEffect(() => {
     document.getElementById("eagle-content")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }, [page, activeMachineId]);
   const expire = useCallback(() => {
     setAuth(false);
@@ -589,7 +591,6 @@ export function App() {
     const media = matchMedia("(max-width: 767px)");
     const change = () => {
       setMobile(media.matches);
-      if (media.matches) setMobileNav(false);
     };
     media.addEventListener("change", change);
     return () => media.removeEventListener("change", change);
@@ -644,7 +645,7 @@ export function App() {
   return (
     <AppShell>
       <AppSkipLink>跳至内容</AppSkipLink>
-      {!mobile && (
+      <div className="hidden md:flex">
         <SidebarProvider collapsed={collapsed} onCollapsedChange={setCollapsed}>
           <AppSidebar
             sections={machineSections}
@@ -654,40 +655,38 @@ export function App() {
             navigate={navigate}
           />
         </SidebarProvider>
-      )}
-      {mobile && (
-        <SidebarDrawer
-          id={mobileSheetId}
-          open={mobileNav}
-          onOpenChange={setMobileNav}
-          returnFocusRef={mobileTriggerRef}
-          title="导航"
-          description="选择机器与历史"
-        >
-          <AppSidebar
-            sections={machineSections}
-            activeMachineId={activeMachineId}
-            page={page}
-            now={now}
-            navigate={navigate}
-            onDismiss={() => setMobileNav(false)}
-          />
-        </SidebarDrawer>
-      )}
+      </div>
+      <SidebarDrawer
+        id={mobileSheetId}
+        open={mobileNav}
+        onOpenChange={setMobileNav}
+        returnFocusRef={mobileTriggerRef}
+        title="导航"
+        description="选择机器与历史"
+      >
+        <AppSidebar
+          sections={machineSections}
+          activeMachineId={activeMachineId}
+          page={page}
+          now={now}
+          navigate={navigate}
+          onDismiss={() => setMobileNav(false)}
+        />
+      </SidebarDrawer>
       <AppMain className="relative" tabIndex={-1}>
         <AppHeader
           title={title}
           titleAs="span"
           breadcrumbs={mobile ? undefined : [{ label: "工作台" }]}
           leading={
-            mobile ? (
-              <AppHeaderMenuButton
-                ref={mobileTriggerRef}
-                label="展开导航"
-                aria-controls={mobileSheetId}
-                onClick={() => setMobileNav(true)}
-              />
-            ) : undefined
+            <AppHeaderMenuButton
+              ref={mobileTriggerRef}
+              className="md:hidden"
+              label="展开导航"
+              aria-expanded={mobileNav}
+              aria-controls={mobileSheetId}
+              onClick={() => setMobileNav(true)}
+            />
           }
           actions={
             <>
@@ -702,105 +701,101 @@ export function App() {
             </>
           }
         />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col md:px-basalt-layout-sm md:pb-basalt-layout-sm">
-          <ContentIsland id="eagle-content" className="relative">
-            <div
-              className="sync-progress"
-              data-active={syncing}
-              aria-hidden="true"
-            />
-            <div
-              className={
-                compactMachine
-                  ? "page-content machine-page space-y-3"
-                  : "page-content space-y-3 md:space-y-5"
+        <ContentIsland id="eagle-content" className="relative">
+          <div
+            className="sync-progress"
+            data-active={syncing}
+            aria-hidden="true"
+          />
+          <div
+            className={
+              compactMachine
+                ? "page-content machine-page space-y-3"
+                : "page-content space-y-3 md:space-y-5"
+            }
+          >
+            <PageHeader
+              title={title}
+              description={
+                compactMachine && selectedMachine ? (
+                  <span className="machine-subtitle">
+                    <MachineStatus machine={selectedMachine} now={now} />
+                    {syncCaption}
+                  </span>
+                ) : page === "connect" ? (
+                  "连接机器，管理凭证，把接入交给 Agent。"
+                ) : activeMachineId ? (
+                  "机器资源、工作空间与任务证据。"
+                ) : (
+                  "全部机器的工作分布与资源概况。"
+                )
               }
-            >
-              <PageHeader
-                title={title}
-                description={
-                  compactMachine && selectedMachine ? (
-                    <span className="machine-subtitle">
-                      <MachineStatus machine={selectedMachine} now={now} />
-                      {syncCaption}
-                    </span>
-                  ) : page === "connect" ? (
-                    "连接机器，管理凭证，把接入交给 Agent。"
-                  ) : activeMachineId ? (
-                    "机器资源、工作空间与任务证据。"
-                  ) : (
-                    "全部机器的工作分布与资源概况。"
-                  )
+              actions={
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size={mobile ? "lg" : "sm"}
+                      aria-label="刷新"
+                      disabled={syncing}
+                      onClick={() => void refresh()}
+                    >
+                      {!mobile && (
+                        <RefreshCw
+                          size={14}
+                          aria-hidden="true"
+                          className={syncing ? "eagle-spin" : ""}
+                        />
+                      )}
+                      刷新
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>刷新</TooltipContent>
+                </Tooltip>
+              }
+            />
+            {error && <Banner tone="danger" role="alert" description={error} />}
+            {!compactMachine && syncCaption}
+            {page === "overview" &&
+              !activeMachineId &&
+              !!data?.pendingMachines?.length && (
+                <LayerCard>
+                  <p className="text-basalt-base text-basalt-muted-foreground">
+                    等待首次上报：{data.pendingMachines.join("、")}
+                  </p>
+                </LayerCard>
+              )}
+            {boot ? (
+              <DashboardSkeleton />
+            ) : page === "connect" ? (
+              <Connect
+                live={machines}
+                onChange={() => void refresh()}
+                onOpen={(id) => navigate("overview", id)}
+                onAuthError={expire}
+              />
+            ) : (
+              <Dashboard
+                key={activeMachineId || "fleet"}
+                machines={shown}
+                now={now}
+                search={search}
+                onSearch={setSearch}
+                onMachine={
+                  !activeMachineId
+                    ? (id) => {
+                        setSearch("");
+                        navigate("overview", id);
+                      }
+                    : undefined
                 }
-                actions={
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size={mobile ? "lg" : "sm"}
-                        aria-label="刷新"
-                        disabled={syncing}
-                        onClick={() => void refresh()}
-                      >
-                        {!mobile && (
-                          <RefreshCw
-                            size={14}
-                            aria-hidden="true"
-                            className={syncing ? "eagle-spin" : ""}
-                          />
-                        )}
-                        刷新
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>刷新</TooltipContent>
-                  </Tooltip>
+                onOpen={(machine, space, pane) =>
+                  setSelection({ machine, space, pane })
                 }
               />
-              {error && (
-                <Banner tone="danger" role="alert" description={error} />
-              )}
-              {!compactMachine && syncCaption}
-              {page === "overview" &&
-                !activeMachineId &&
-                !!data?.pendingMachines?.length && (
-                  <LayerCard>
-                    <p className="text-basalt-base text-basalt-muted-foreground">
-                      等待首次上报：{data.pendingMachines.join("、")}
-                    </p>
-                  </LayerCard>
-                )}
-              {boot ? (
-                <DashboardSkeleton />
-              ) : page === "connect" ? (
-                <Connect
-                  live={machines}
-                  onChange={() => void refresh()}
-                  onOpen={(id) => navigate("overview", id)}
-                  onAuthError={expire}
-                />
-              ) : (
-                <Dashboard
-                  key={activeMachineId || "fleet"}
-                  machines={shown}
-                  now={now}
-                  search={search}
-                  onSearch={setSearch}
-                  onMachine={
-                    !activeMachineId
-                      ? (id) => {
-                          setSearch("");
-                          navigate("overview", id);
-                        }
-                      : undefined
-                  }
-                  onOpen={(machine, space, pane) =>
-                    setSelection({ machine, space, pane })
-                  }
-                />
-              )}
-            </div>
-          </ContentIsland>
-        </div>
+            )}
+          </div>
+        </ContentIsland>
       </AppMain>
       <Sheet
         open={!!selection}
