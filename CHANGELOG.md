@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.15.6 — 2027-01-02
+
+- Upgrade `@nocoo/basalt` to `^3.10.5` (`3.10.5` in `package-lock.json` and `bun.lock`), add `viewport-fit=cover` and light/dark L0 `theme-color` (`#f2f2f2` / `#131313`), and align root `html`/`body`/`#root` sizing (`min-height: 100%`, `html` L0 background, `100dvh` on `.access-gate`).
+- Align `AppShell`, `Sidebar` (`hidden md:flex`), persistent `SidebarDrawer`, `AppHeaderMenuButton` (`md:hidden`), direct-child `ContentIsland`, and `SheetBody` (current-tasks sheet) with Basalt 3.10.5 responsive mobile Safari defaults; harden responsive CSS grids (`minmax(0, 1fr)`, `min-width: 0`), apply `--basalt-safe-bottom` on sheet/workspace scrollers, and strip redundant `Button` `shrink-0`/`whitespace-nowrap` overrides in `Connect`.
+
 ## v0.15.5 — 2026-12-29
 
 - Align `/api/live` on `eagle` and `eagle-devices` Workers with `system1-live` B4 (Durable Object binding presence check without invoking DO stubs, `503` `status: "down"` with `checks: { bindings }` and `console.error` on missing bindings, `application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`).
