@@ -626,18 +626,12 @@ export function Connect({
                         required
                         maxLength={120}
                       />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        className="whitespace-nowrap"
-                        disabled={busy}
-                      >
+                      <Button type="submit" size="sm" disabled={busy}>
                         保存
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="whitespace-nowrap"
                         onClick={() => setEditing(null)}
                       >
                         取消
@@ -781,7 +775,6 @@ export function Connect({
           </section>
           <div className="flex flex-wrap items-center gap-3">
             <Button
-              className="shrink-0 whitespace-nowrap"
               onClick={() =>
                 void copy(
                   onboardingPrompt(
@@ -802,7 +795,6 @@ export function Connect({
             </Button>
             <Button
               variant="outline"
-              className="shrink-0 whitespace-nowrap"
               onClick={() => void copy(issued.token, "token")}
             >
               {copied === "token" ? <Check size={15} /> : <Copy size={15} />}
